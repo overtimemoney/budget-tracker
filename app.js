@@ -143,7 +143,11 @@ function openTxnSheet(id) {
   if (!t) return;
   tsId = id;
   $('tsMerchant').textContent = t.merchant;
-  $('tsDetail').textContent = (t.direction === 'in' ? '+' : '−') + fmt(t.cents) + ' · ' + t.date + ' · ' + t.source + (showNote(t) ? ' · ' + t.note : '');
+  var detail = (t.direction === 'in' ? '+' : '−') + fmt(t.cents) + ' · ' + t.date + ' · ' + t.source + (showNote(t) ? ' · ' + t.note : '');
+  if (t.offsetFor) { var tg = findTxn(t.offsetFor); if (tg) detail += ' · Counteracts: ' + tg.merchant + ' (' + tg.date + ')'; }
+  var backers = state.txns.filter(function (x) { return x.offset && x.offsetFor === t.id && !x.omitted; });
+  if (backers.length) detail += ' · Counteracted by ' + backers.map(function (x) { return x.merchant; }).join(', ') + ' −' + fmt(backers.reduce(function (s, x) { return s + x.cents; }, 0));
+  $('tsDetail').textContent = detail;
   $('tsCat').innerHTML = P.CATEGORIES.map(function (c) { return '<option' + (c === t.category ? ' selected' : '') + '>' + c + '</option>'; }).join('');
   var ob = $('tsOffsetBtn');
   ob.classList.toggle('hidden', t.direction !== 'in');
@@ -217,7 +221,7 @@ function closeConfirm() { $('confirmSheet').classList.add('hidden'); confirmCb =
 /* ---------- Scroll lock: while any sheet is open, the page behind it stays put ---------- */
 var lockY = 0, scrollLocked = false;
 function syncScrollLock() {
-  var anyOpen = ['confirmSheet', 'omitSheet', 'txnSheet', 'offsetSheet', 'ruleSheet'].some(function (id) { var el = $(id); return el && !el.classList.contains('hidden'); });
+  var anyOpen = ['confirmSheet', 'omitSheet', 'txnSheet', 'offsetSheet', 'ruleSheet', 'pickSheet'].some(function (id) { var el = $(id); return el && !el.classList.contains('hidden'); });
   if (anyOpen && !scrollLocked) {
     lockY = window.scrollY || 0;
     document.body.style.top = (-lockY) + 'px';
@@ -232,7 +236,7 @@ function syncScrollLock() {
 }
 (function () {
   var mo = new MutationObserver(syncScrollLock);
-  ['confirmSheet', 'omitSheet', 'txnSheet', 'offsetSheet', 'ruleSheet'].forEach(function (id) { var el = $(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ['class'] }); });
+  ['confirmSheet', 'omitSheet', 'txnSheet', 'offsetSheet', 'ruleSheet', 'pickSheet'].forEach(function (id) { var el = $(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ['class'] }); });
   syncScrollLock();
 })();
 
@@ -758,6 +762,7 @@ function openOffsetSheet(ids) {
     if (!keys[k]) { keys[k] = 1; names.push(t.merchant + ' · ' + t.source); }
   });
   $('offsetDetail').textContent = 'Offsetting means this money pays down your spending instead of counting as income. “Offset all similar” creates a rule for ' + names.join(' and ') + ' — it also offsets matching items already in your list, and every future one with the same name and source.';
+  $('offsetPickBtn').classList.toggle('hidden', !(ids && ids.length === 1));
   $('offsetSheet').classList.remove('hidden');
 }
 function closeOffsetSheet() { $('offsetSheet').classList.add('hidden'); offsetSheetIds = null; }
@@ -765,12 +770,58 @@ $('offsetCancelBtn').addEventListener('click', closeOffsetSheet);
 $('offsetSheet').addEventListener('click', function (e) { if (e.target === $('offsetSheet')) closeOffsetSheet(); });
 $('offsetJustBtn').addEventListener('click', function () { var ids = offsetSheetIds; closeOffsetSheet(); if (ids) offsetTxns(ids); });
 $('offsetRuleBtn').addEventListener('click', function () { var ids = offsetSheetIds; closeOffsetSheet(); if (ids) offsetWithRules(ids); });
+$('offsetPickBtn').addEventListener('click', function () { var ids = offsetSheetIds; closeOffsetSheet(); if (ids && ids.length === 1) openPickSheet(ids[0]); });
+
+/* ---------- Counteract: tie money back to the one expense it paid for ---------- */
+var pickForId = null, counteractSlot = null;
+function openPickSheet(id) {
+  var t = findTxn(id);
+  if (!t) return;
+  pickForId = id;
+  var cands = state.txns.filter(function (x) { return !x.omitted && x.direction === 'out' && x.category !== 'Transfer'; })
+    .sort(function (a, b) { return b.date.localeCompare(a.date) || b.cents - a.cents; }).slice(0, 25);
+  $('pickList').innerHTML = cands.length ? cands.map(function (x) {
+    return '<button type="button" class="pickRow" data-pick="' + x.id + '"><span class="pickMain"><strong>' + esc(x.merchant) + '</strong><span class="meta">' + esc(x.date) + ' · ' + esc(x.source) + ' · ' + esc(x.category) + '</span></span><span class="txnAmt">−' + fmt(x.cents) + '</span></button>';
+  }).join('') : '<p class="hint">No spending transactions to pick from yet.</p>';
+  $('pickSheet').classList.remove('hidden');
+}
+function closePickSheet() { $('pickSheet').classList.add('hidden'); pickForId = null; }
+$('pickCancelBtn').addEventListener('click', closePickSheet);
+$('pickSheet').addEventListener('click', function (e) { if (e.target === $('pickSheet')) closePickSheet(); });
+$('pickList').addEventListener('click', function (e) {
+  var row = e.target.closest ? e.target.closest('[data-pick]') : null;
+  if (!row || !pickForId) return;
+  var t = findTxn(pickForId), target = findTxn(row.dataset.pick);
+  closePickSheet();
+  if (t && target) applyCounteract(t, target);
+});
+function applyCounteract(t, target) {
+  var prev = { offset: !!t.offset, offsetFor: t.offsetFor || null, category: t.category };
+  t.offset = true; t.offsetFor = target.id; t.category = target.category;
+  save(); renderAll();
+  counteractSlot = { txn: t, prev: prev };
+  $('toastMsg').textContent = t.merchant + ' +' + fmt(t.cents) + ' now counteracts ' + target.merchant + ' −' + fmt(target.cents);
+  $('toastUndo').onclick = function () {
+    if (counteractSlot) {
+      var c = counteractSlot;
+      c.txn.offset = c.prev.offset; c.txn.category = c.prev.category;
+      if (c.prev.offsetFor) c.txn.offsetFor = c.prev.offsetFor; else delete c.txn.offsetFor;
+      counteractSlot = null;
+      save(); renderAll();
+    }
+    hideUndoToast();
+  };
+  if (msgToastTimer) { clearTimeout(msgToastTimer); msgToastTimer = null; }
+  $('toast').classList.remove('hidden');
+  if (undoTimer) clearTimeout(undoTimer);
+  undoTimer = setTimeout(hideUndoToast, 10000);
+}
 $('tsOffsetBtn').addEventListener('click', function () {
   var t = tsId ? findTxn(tsId) : null;
   if (!t) { closeTxnSheet(); return; }
   var id = t.id;
   closeTxnSheet();
-  if (t.offset) { t.offset = false; save(); renderAll(); showMsgToast('No longer offsetting ' + t.merchant + ' — it counts as income again.'); }
+  if (t.offset) { t.offset = false; delete t.offsetFor; save(); renderAll(); showMsgToast('No longer offsetting ' + t.merchant + ' — it counts as income again.'); }
   else openOffsetSheet([id]);
 });
 
@@ -1259,7 +1310,7 @@ $('reloadBtn2').addEventListener('click', function () { syncAndReload($('reloadB
    the normal close cleanup runs). Dragging UP meets rubber-band resistance —
    offset = 64 * over/(over+150), over = pull past 12px — and springs back. */
 (function () {
-  var CLOSE_BTN = { confirmSheet: 'confirmCancel', omitSheet: 'omitCancelBtn', txnSheet: 'tsCloseBtn', offsetSheet: 'offsetCancelBtn', ruleSheet: 'ruleCancelBtn' };
+  var CLOSE_BTN = { confirmSheet: 'confirmCancel', omitSheet: 'omitCancelBtn', txnSheet: 'tsCloseBtn', offsetSheet: 'offsetCancelBtn', ruleSheet: 'ruleCancelBtn', pickSheet: 'pickCancelBtn' };
   Object.keys(CLOSE_BTN).forEach(function (sid) {
     var sheet = $(sid); if (!sheet) return;
     var card = sheet.querySelector('.sheetCard'), grab = sheet.querySelector('.grab');

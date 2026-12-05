@@ -291,3 +291,11 @@ h1,h2,h3{text-wrap:balance}
 :root{interpolate-size:allow-keywords}
 .theme-switching *{transition:none!important}
 .theme-switching .themeBtn .ic{transition:opacity .25s ease,filter .25s ease!important}
+
+/* Counteract picker: recent expenses listed as tappable rows in a sheet */
+.pickList{max-height:46vh;overflow-y:auto;overscroll-behavior:contain;margin:4px 0 6px}
+.pickRow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:none;border-bottom:1px solid var(--line-soft);border-radius:0;padding:11px 2px;color:var(--text)}
+.pickRow:active{background:var(--wash)}
+.pickMain{flex:1;min-width:0;display:flex;flex-direction:column}
+.pickMain strong{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pickMain .meta{font-size:12.5px;color:var(--muted)}
