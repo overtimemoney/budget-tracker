@@ -152,6 +152,7 @@ function openTxnSheet(id) {
   if (backers.length) detail += ' · Counteracted by ' + backers.map(function (x) { return x.merchant; }).join(', ') + ' −' + fmt(backers.reduce(function (s, x) { return s + x.cents; }, 0));
   $('tsDetail').textContent = detail;
   $('tsCat').innerHTML = allCategories().map(function (c) { return '<option' + (c === t.category ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '<option value="__new__">＋ New category…</option>';
+  $('tsDate').value = t.date;
   var ob = $('tsOffsetBtn');
   ob.classList.toggle('hidden', t.direction !== 'in');
   ob.textContent = t.offset ? 'Stop offsetting spending' : 'Offset spending…';
@@ -765,6 +766,15 @@ $('catList').addEventListener('click', function (e) {
 });
 $('tsCloseBtn').addEventListener('click', closeTxnSheet);
 $('txnSheet').addEventListener('click', function (e) { if (e.target === $('txnSheet')) closeTxnSheet(); });
+$('tsDate').addEventListener('change', function () {
+  var t = tsId ? findTxn(tsId) : null;
+  if (!t) return;
+  var v = $('tsDate').value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { $('tsDate').value = t.date; return; }
+  if (v === t.date) return;
+  t.date = v;
+  save(); renderAll(); openTxnSheet(t.id); // refresh the card's detail line
+});
 $('tsCat').addEventListener('change', function () {
   var t = tsId ? findTxn(tsId) : null;
   if (!t) return;

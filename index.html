@@ -871,7 +871,7 @@ h1,h2,h3{text-wrap:balance}
 
 <div id="confirmSheet" class="sheet hidden"><div class="sheetCard"><div class="grab" aria-hidden="true"></div><h3 id="confirmTitle">Delete this item?</h3><p id="confirmDetail" class="hint"></p><div class="sheetBtns"><button id="confirmCancel" class="ghost" type="button">Cancel</button><button id="confirmOk" class="danger" type="button">Delete</button></div></div></div>
 <div id="omitSheet" class="sheet hidden"><div class="sheetCard"><div class="grab" aria-hidden="true"></div><h3 id="omitTitle">Omit items?</h3><p id="omitDetail" class="hint"></p><div class="sheetBtns col"><button id="omitRuleBtn" type="button">Omit all similar — create rule</button><button id="omitNoteRuleBtn" type="button" class="hidden">Omit all with this description — create rule</button><button id="omitJustBtn" class="ghost" type="button">Omit just these</button><button id="omitCancelBtn" class="ghost" type="button">Cancel</button></div></div></div>
-<div id="txnSheet" class="sheet hidden"><div class="sheetCard"><div class="grab" aria-hidden="true"></div><h3 id="tsMerchant">Transaction</h3><p id="tsDetail" class="hint"></p><label class="tsLabel" for="tsCat">Category</label><select id="tsCat"></select><div class="sheetBtns col"><button id="tsOmitBtn" type="button">Omit…</button><button id="tsOffsetBtn" class="ghost" type="button">Offset spending…</button><button id="tsRuleBtn" class="ghost" type="button">Make a rule…</button><button id="tsDeleteBtn" class="danger" type="button">Delete</button><button id="tsCloseBtn" class="ghost" type="button">Close</button></div></div></div>
+<div id="txnSheet" class="sheet hidden"><div class="sheetCard"><div class="grab" aria-hidden="true"></div><h3 id="tsMerchant">Transaction</h3><p id="tsDetail" class="hint"></p><label class="tsLabel" for="tsCat">Category</label><select id="tsCat"></select><label class="tsLabel" for="tsDate">Date</label><input id="tsDate" type="date"><div class="sheetBtns col"><button id="tsOmitBtn" type="button">Omit…</button><button id="tsOffsetBtn" class="ghost" type="button">Offset spending…</button><button id="tsRuleBtn" class="ghost" type="button">Make a rule…</button><button id="tsDeleteBtn" class="danger" type="button">Delete</button><button id="tsCloseBtn" class="ghost" type="button">Close</button></div></div></div>
 <div id="offsetSheet" class="sheet hidden"><div class="sheetCard"><div class="grab" aria-hidden="true"></div><h3>Offset spending?</h3><p id="offsetDetail" class="hint"></p><div class="sheetBtns col"><button id="offsetPickBtn" type="button">Counteract a specific transaction…</button><button id="offsetRuleBtn" type="button">Offset all similar — create rule</button><button id="offsetJustBtn" class="ghost" type="button">Just this one</button><button id="offsetCancelBtn" class="ghost" type="button">Cancel</button></div></div></div>
 <div id="pickSheet" class="sheet hidden"><div class="sheetCard"><div class="grab" aria-hidden="true"></div><h3>What did it counteract?</h3><p class="hint">Pick the expense this money paid back. That expense — its category and its day — takes the reduction, and this money stops counting as income.</p><div id="pickList" class="pickList"></div><div class="sheetBtns"><button id="pickCancelBtn" class="ghost" type="button">Cancel</button></div></div></div>
 <div id="ruleSheet" class="sheet hidden"><div class="sheetCard"><div class="grab" aria-hidden="true"></div><h3>New rule</h3>
@@ -1518,6 +1518,7 @@ function openTxnSheet(id) {
   if (backers.length) detail += ' · Counteracted by ' + backers.map(function (x) { return x.merchant; }).join(', ') + ' −' + fmt(backers.reduce(function (s, x) { return s + x.cents; }, 0));
   $('tsDetail').textContent = detail;
   $('tsCat').innerHTML = allCategories().map(function (c) { return '<option' + (c === t.category ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '<option value="__new__">＋ New category…</option>';
+  $('tsDate').value = t.date;
   var ob = $('tsOffsetBtn');
   ob.classList.toggle('hidden', t.direction !== 'in');
   ob.textContent = t.offset ? 'Stop offsetting spending' : 'Offset spending…';
@@ -2131,6 +2132,15 @@ $('catList').addEventListener('click', function (e) {
 });
 $('tsCloseBtn').addEventListener('click', closeTxnSheet);
 $('txnSheet').addEventListener('click', function (e) { if (e.target === $('txnSheet')) closeTxnSheet(); });
+$('tsDate').addEventListener('change', function () {
+  var t = tsId ? findTxn(tsId) : null;
+  if (!t) return;
+  var v = $('tsDate').value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { $('tsDate').value = t.date; return; }
+  if (v === t.date) return;
+  t.date = v;
+  save(); renderAll(); openTxnSheet(t.id); // refresh the card's detail line
+});
 $('tsCat').addEventListener('change', function () {
   var t = tsId ? findTxn(tsId) : null;
   if (!t) return;
