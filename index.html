@@ -380,6 +380,14 @@ h1,h2,h3{text-wrap:balance}
 .cpTile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px 12px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);color:var(--text);font-size:12.5px;font-weight:600}
 .cpTile.sel{border-color:var(--focus-border);box-shadow:0 0 0 1.5px var(--focus-border)}
 
+/* Category rows expand into their transactions (2026-12-05) */
+.catRow2{cursor:pointer}
+.catRow2:active{background:var(--wash)}
+.catChev{width:8px;height:8px;flex:none;margin-left:2px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .18s ease-out}
+.catRow2.open .catChev{transform:rotate(225deg)}
+.catTxns{margin:0 0 6px 56px;border-bottom:1px solid var(--line-soft);animation:rvIn .25s cubic-bezier(.32,.72,0,1)}
+.catTxns .txn{padding:8px 0}
+
 </style>
 </head>
 <body>
@@ -1356,6 +1364,7 @@ var state = load();
 if (!Array.isArray(state.rules)) state.rules = []; // states saved before rules existed
 var period = 'week';
 var barSel = null; // ISO date of the tapped daily bar, if any
+var catExpanded = null; // category whose donut row is expanded into its transactions, if any
 var anchor = P.todayISO();
 var unlocked = !state.pin;
 
@@ -1693,7 +1702,19 @@ function renderHome() {
   $('catList').innerHTML = cats.length ? cats.map(function (c) {
     var pct = dTotal ? Math.round(t.byCat[c] / dTotal * 100) : 0;
     var col = CAT_COLORS[c] || '#9a9a9a';
-    return '<div class="catRow2"><span class="catChip" style="background:' + col + '2b;color:' + col + '">' + (CAT_ICONS[c] || '') + '</span><span class="catMeta"><span class="catName">' + esc(c) + '</span><span class="catPct">' + pct + '% of spend</span></span><strong>' + fmt(t.byCat[c]) + '</strong></div>';
+    var open = catExpanded === c;
+    var h = '<div class="catRow2' + (open ? ' open' : '') + '" data-cat="' + esc(c) + '"><span class="catChip" style="background:' + col + '2b;color:' + col + '">' + (CAT_ICONS[c] || '') + '</span><span class="catMeta"><span class="catName">' + esc(c) + '</span><span class="catPct">' + pct + '% of spend</span></span><strong>' + fmt(t.byCat[c]) + '</strong><span class="catChev" aria-hidden="true"></span></div>';
+    if (open) {
+      // Tapping a category expands it into the period's transactions in
+      // that category (Justin's ask, 2026-12-05). Money-out rows plus any
+      // money-back offsets filed under the same category.
+      var rows = state.txns.filter(function (x) { return !x.omitted && x.category === c && x.date >= range.start && x.date <= range.end && (x.direction === 'out' || x.offset); })
+        .sort(function (a, b) { return b.date.localeCompare(a.date); });
+      h += '<div class="catTxns">' + rows.slice(0, 30).map(function (x) { return txnRow(x, true); }).join('') +
+        (rows.length > 30 ? '<p class="hint">…and ' + (rows.length - 30) + ' more — see them in Activity.</p>' : '') +
+        (rows.length ? '' : '<p class="hint">No transactions in this period.</p>') + '</div>';
+    }
+    return h;
   }).join('') : '<p class="hint">Nothing spent in this period yet.</p>';
   var inRange = state.txns.filter(function (x) { return !x.omitted && x.date >= range.start && x.date <= range.end; }).sort(function (a, b) { return b.date.localeCompare(a.date); }).slice(0, 8);
   // With a day tapped in the chart, Recent greys out everything that isn't
@@ -2081,6 +2102,12 @@ $('filterSource').addEventListener('change', renderTxns);
 $('filterCat').addEventListener('change', renderTxns);
 $('txnList').addEventListener('click', onRowTap);
 $('recentList').addEventListener('click', onRowTap);
+$('catList').addEventListener('click', function (e) {
+  var row = e.target.closest ? e.target.closest('.txn') : null;
+  if (row) { onRowTap(e); return; }
+  var cat = e.target.closest ? e.target.closest('[data-cat]') : null;
+  if (cat) { catExpanded = catExpanded === cat.dataset.cat ? null : cat.dataset.cat; renderHome(); }
+});
 $('tsCloseBtn').addEventListener('click', closeTxnSheet);
 $('txnSheet').addEventListener('click', function (e) { if (e.target === $('txnSheet')) closeTxnSheet(); });
 $('tsCat').addEventListener('change', function () {
