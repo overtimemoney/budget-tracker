@@ -70,7 +70,18 @@ function detectSource(text) {
 function venmoNote(text) {
   var idx = text.search(/see transaction/i);
   if (idx < 0) return '';
-  var lines = text.slice(0, idx).split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+  var before = text.slice(0, idx);
+  // Fused rendering first: the app strips Venmo's HTML-only emails into
+  // spaced-out runs ("$ 50 . 50 Sushi See transaction …") with no reliable
+  // line breaks, so the note is whatever sits between the LAST amount
+  // before the link and the link itself. Strict guards keep boilerplate
+  // ("to your Venmo account", "Money credited…") from posing as a note.
+  var amts = before.match(/\$\s*[\d,]+(?:\s*\.\s*|\.)\d{2}\s+([^\n$]+)/g);
+  if (amts) {
+    var last = amts[amts.length - 1].replace(/^\$\s*[\d,]+(?:\s*\.\s*|\.)\d{2}\s+/, '').trim();
+    if (last && last.length <= 60 && !/paid|venmo account|transfer|money|transaction id|http/i.test(last)) return cleanMerchant(last);
+  }
+  var lines = before.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
   for (var i = lines.length - 1; i >= 0; i--) {
     var L = lines[i];
     if (/^\$$/.test(L) || /^[\d,]+$/.test(L) || /^\.\s?\d{2}$/.test(L) || /^\$[\d,]+\.\d{2}$/.test(L) || /^\$\s?[\d,]+$/.test(L)) continue;
@@ -147,7 +158,14 @@ function parseNotification(line, fallbackDate) {
     merchant = cleanMerchant((text.match(/^(.+?)\s+paid you\b/im) || [])[1] || 'Venmo');
     direction = 'in'; source = 'Venmo';
     var noteM = text.match(/paid you[^$]*\$[\d,.]+\s*(?:for\s+)?(.+)$/i);
-    var note = venmoNote(text) || (noteM ? cleanMerchant(noteM[1].replace(/\s+on venmo$/i, '')) : '');
+    var note = venmoNote(text);
+    if (!note && noteM) {
+      // One-liner subjects ("X paid you $25.00 for Pizza") only — a long
+      // capture is email-body debris, not a note (the Kenny Ngo case:
+      // "Sushi See transaction Money cre…" got stored as the note).
+      var cand = cleanMerchant(noteM[1].replace(/\s+on venmo$/i, ''));
+      if (cand.length <= 60 && !/see transaction|venmo account|http/i.test(cand)) note = cand;
+    }
     if (/^(on|via) venmo$/i.test(note)) note = '';
     return mk(date, cents, direction, merchant, source, note);
   }
@@ -393,7 +411,7 @@ function decodeBase64Url(data) {
   return new TextDecoder('utf-8').decode(bytes);
 }
 
-var api = { CATEGORIES: CATEGORIES, categorize: categorize, moneyToCents: moneyToCents, todayISO: todayISO, extractDate: extractDate, parseNotification: parseNotification, parseBulk: parseBulk, parseCSV: parseCSV, parseCSVText: parseCSVText, hashTxn: hashTxn, dedup: dedup, periodRange: periodRange, totals: totals, GMAIL_SENDERS: GMAIL_SENDERS, gmailSearchQuery: gmailSearchQuery, parseGmailAlert: parseGmailAlert, decodeBase64Url: decodeBase64Url };
+var api = { CATEGORIES: CATEGORIES, categorize: categorize, moneyToCents: moneyToCents, todayISO: todayISO, extractDate: extractDate, parseNotification: parseNotification, parseBulk: parseBulk, parseCSV: parseCSV, parseCSVText: parseCSVText, hashTxn: hashTxn, dedup: dedup, periodRange: periodRange, totals: totals, GMAIL_SENDERS: GMAIL_SENDERS, gmailSearchQuery: gmailSearchQuery, parseGmailAlert: parseGmailAlert, decodeBase64Url: decodeBase64Url, venmoNote: venmoNote };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.PBT = api;
 })(typeof window !== 'undefined' ? window : globalThis);

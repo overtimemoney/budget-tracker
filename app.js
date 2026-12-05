@@ -129,12 +129,20 @@ function showNote(t) {
   // notes stay stored; flipping the switch back restores them.
   return !!(t.note && !(state.hideVenmoNotes && t.source === 'Venmo'));
 }
+/* Venmo descriptions display as a sentence (Justin's format, 2026-12-05):
+   "Kenny Ngo paid you for Sushi" / "You paid Ivan Lin for One Ramen and
+   Sushi" — the stored note stays the bare title, so rules still match it. */
+function venmoDesc(t) {
+  if (!showNote(t)) return '';
+  if (t.source !== 'Venmo') return t.note;
+  return t.direction === 'in' ? t.merchant + ' paid you for ' + t.note : 'You paid ' + t.merchant + ' for ' + t.note;
+}
 function txnRow(t, compact, dim) {
   var sign = t.direction === 'in' ? '+' : '−';
   var cls = t.category === 'Transfer' ? 'transfer' : (t.direction === 'in' ? 'in' : 'out');
   return '<div class="txn ' + cls + (dim ? ' dim' : '') + '" data-tid="' + t.id + '">' +
     '<div class="txnMain"><strong>' + esc(t.merchant) + '</strong>' +
-    '<span class="meta">' + esc(t.date) + ' · ' + esc(t.source) + (showNote(t) ? ' · ' + esc(t.note) : '') + '</span></div>' +
+    '<span class="meta">' + esc(t.date) + ' · ' + esc(t.source) + (venmoDesc(t) ? ' · ' + esc(venmoDesc(t)) : '') + '</span></div>' +
     '<div class="txnAmt">' + sign + fmt(t.cents) + '</div>' +
     '</div>';
 }
@@ -146,7 +154,7 @@ function openTxnSheet(id) {
   if (!t) return;
   tsId = id;
   $('tsMerchant').textContent = t.merchant;
-  var detail = (t.direction === 'in' ? '+' : '−') + fmt(t.cents) + ' · ' + t.date + ' · ' + t.source + (showNote(t) ? ' · ' + t.note : '');
+  var detail = (t.direction === 'in' ? '+' : '−') + fmt(t.cents) + ' · ' + t.date + ' · ' + t.source + (venmoDesc(t) ? ' · ' + venmoDesc(t) : '');
   if (t.offsetFor) { var tg = findTxn(t.offsetFor); if (tg) detail += ' · Counteracts: ' + tg.merchant + ' (' + tg.date + ')'; }
   var backers = state.txns.filter(function (x) { return x.offset && x.offsetFor === t.id && !x.omitted; });
   if (backers.length) detail += ' · Counteracted by ' + backers.map(function (x) { return x.merchant; }).join(', ') + ' −' + fmt(backers.reduce(function (s, x) { return s + x.cents; }, 0));
@@ -616,6 +624,17 @@ function migrateReviewFix() {
   state.txns.forEach(function (t) { if (t.reviewed === undefined) t.reviewed = true; });
   save();
 }
+/* v68: Venmo rows imported while the note fallback was broken carry a chunk
+   of email body as their "note" (it contains "See transaction"). The real
+   note is still inside that chunk — re-extract it with the fixed parser. */
+function migrateNoteFixV68() {
+  if (state.noteFixV68) return;
+  state.noteFixV68 = true;
+  state.txns.forEach(function (t) {
+    if (t.source === 'Venmo' && t.note && /see transaction/i.test(t.note)) t.note = P.venmoNote(t.note) || '';
+  });
+  save();
+}
 function migrateGustoSeenFix() {
   if (state.gustoSeenFixV55) return;
   state.gustoSeenFixV55 = true;
@@ -670,7 +689,7 @@ function renderOmitted() {
     return '<div class="txn ' + (t.direction === 'in' ? 'in' : 'out') + '"><div class="txnMain"><strong>' + esc(t.merchant) + '</strong><span class="meta">' + esc(t.date) + ' · ' + esc(t.source) + '</span></div><div class="txnAmt">' + sign + fmt(t.cents) + '</div><button class="ghost small" type="button" data-restore="' + t.id + '">Restore</button></div>';
   }).join('') : '<p class="hint">Nothing omitted right now.</p>';
 }
-function renderAll() { if (!unlocked) return; migrateCountFix(); migrateOmitFix(); migrateArtifactFix(); migrateNoteFix(); migrateMerchantFix(); migrateGustoSeenFix(); migrateReviewFix(); fileDueRecurring(); renderRecurring(); renderHome(); renderTxns(); renderReviewBtn(); renderBudgets(); renderOmitted(); renderRules(); syncDisplayPrefs(); updatePinStatus(); $('removePinBtn').classList.toggle('hidden', !state.pin); }
+function renderAll() { if (!unlocked) return; migrateCountFix(); migrateOmitFix(); migrateArtifactFix(); migrateNoteFix(); migrateMerchantFix(); migrateGustoSeenFix(); migrateReviewFix(); migrateNoteFixV68(); fileDueRecurring(); renderRecurring(); renderHome(); renderTxns(); renderReviewBtn(); renderBudgets(); renderOmitted(); renderRules(); syncDisplayPrefs(); updatePinStatus(); $('removePinBtn').classList.toggle('hidden', !state.pin); }
 function syncDisplayPrefs() { var tg = $('venmoDescToggle'); if (tg) tg.checked = !state.hideVenmoNotes; }
 $('venmoDescToggle').addEventListener('change', function () { state.hideVenmoNotes = !$('venmoDescToggle').checked; save(); renderAll(); });
 
