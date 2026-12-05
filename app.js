@@ -99,6 +99,7 @@ function shiftAnchor(dir) {
   anchor = P.todayISO(d); renderHome();
 }
 $('prevPeriod').addEventListener('click', function () { shiftAnchor(-1); });
+$('heroPick').addEventListener('change', function () { state.heroPick = this.value; save(); renderHome(); });
 $('dayBars').addEventListener('click', function (e) {
   e._barTap = true; // mark the event: the document handler below must not
   // treat this as an off-chart click. A flag on the event object survives
@@ -252,8 +253,17 @@ function renderHome() {
   $('nextPeriod').disabled = range.start >= P.periodRange(period, P.todayISO()).start;
   $('statSpent').textContent = fmt(t.spent);
   $('statIncome').textContent = fmt(t.income);
-  $('statNet').textContent = fmt(t.net);
-  $('statNet').className = t.net < 0 ? 'red' : 'green';
+  // Hero picker: the big number shows the total net, the net with rent
+  // (Housing) added back, or one category's spending — Justin's dropdown
+  // on the hero label (2026-12-05). The choice sticks on-device.
+  var hp = state.heroPick || 'total';
+  if ($('heroPick').value !== hp) $('heroPick').value = hp;
+  var heroVal, heroCls;
+  if (hp === 'noret') { heroVal = t.net + (t.byCat.Housing || 0); heroCls = heroVal < 0 ? 'red' : 'green'; }
+  else if (hp.indexOf('cat:') === 0) { heroVal = t.byCat[hp.slice(4)] || 0; heroCls = ''; }
+  else { heroVal = t.net; heroCls = t.net < 0 ? 'red' : 'green'; }
+  $('statNet').textContent = fmt(heroVal);
+  $('statNet').className = heroCls;
   // Pace: for the current month, compare spent vs a straight-line pace to today
   var pace = '';
   if (period === 'month' && range.start <= P.todayISO() && P.todayISO() <= range.end) {

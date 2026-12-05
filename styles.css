@@ -81,6 +81,15 @@ select{min-height:48px;padding-right:38px;appearance:none;-webkit-appearance:non
   background-repeat:no-repeat;background-position:right 13px center}
 [data-theme="dark"] select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
 @media (hover:hover){select:hover{border-color:var(--focus-border)}}
+/* Hero picker: the big card's label is a dropdown (2026-12-05) — it swaps
+   what the hero number shows: total net, net without rent, or one
+   category's spending for the period. Styled as the small muted label it
+   replaces, with its own caret; the global select rules are overridden. */
+.heroPick{display:block;width:auto;min-height:32px;margin:0 0 2px -2px;padding:6px 22px 6px 2px;
+  border:none;border-radius:0;background-color:transparent;color:var(--muted);
+  font-size:13px;font-weight:600;letter-spacing:.02em;
+  background-size:11px;background-position:right 4px center}
+[data-theme="dark"] .heroPick{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
 textarea{resize:vertical;line-height:1.5}
 label{font-size:13px;font-weight:600;color:var(--muted)}
 ::placeholder{color:var(--faint)}

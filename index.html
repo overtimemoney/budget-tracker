@@ -94,6 +94,15 @@ select{min-height:48px;padding-right:38px;appearance:none;-webkit-appearance:non
   background-repeat:no-repeat;background-position:right 13px center}
 [data-theme="dark"] select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
 @media (hover:hover){select:hover{border-color:var(--focus-border)}}
+/* Hero picker: the big card's label is a dropdown (2026-12-05) — it swaps
+   what the hero number shows: total net, net without rent, or one
+   category's spending for the period. Styled as the small muted label it
+   replaces, with its own caret; the global select rules are overridden. */
+.heroPick{display:block;width:auto;min-height:32px;margin:0 0 2px -2px;padding:6px 22px 6px 2px;
+  border:none;border-radius:0;background-color:transparent;color:var(--muted);
+  font-size:13px;font-weight:600;letter-spacing:.02em;
+  background-size:11px;background-position:right 4px center}
+[data-theme="dark"] .heroPick{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
 textarea{resize:vertical;line-height:1.5}
 label{font-size:13px;font-weight:600;color:var(--muted)}
 ::placeholder{color:var(--faint)}
@@ -443,7 +452,7 @@ h1,h2,h3{text-wrap:balance}
 </svg></button>
     </div>
     <div class="cards">
-      <div class="card big"><span>Net</span><strong id="statNet">$0.00</strong></div>
+      <div class="card big"><select id="heroPick" class="heroPick" aria-label="Choose what the big number shows"><option value="total">Total</option><option value="noret">Total − rent</option><option value="cat:Dining">Dining</option><option value="cat:Groceries">Groceries</option><option value="cat:Transport">Transport</option><option value="cat:Shopping">Shopping</option><option value="cat:Bills & Utilities">Bills &amp; Utilities</option><option value="cat:Housing">Housing</option><option value="cat:Entertainment">Entertainment</option><option value="cat:Health">Health</option><option value="cat:Travel">Travel</option><option value="cat:Other">Other</option></select><strong id="statNet">$0.00</strong></div>
       <div class="card"><span>Income</span><strong id="statIncome" class="green">$0.00</strong></div>
       <div class="card"><span>Spent</span><strong id="statSpent">$0.00</strong></div>
     </div>
@@ -1308,6 +1317,7 @@ function shiftAnchor(dir) {
   anchor = P.todayISO(d); renderHome();
 }
 $('prevPeriod').addEventListener('click', function () { shiftAnchor(-1); });
+$('heroPick').addEventListener('change', function () { state.heroPick = this.value; save(); renderHome(); });
 $('dayBars').addEventListener('click', function (e) {
   e._barTap = true; // mark the event: the document handler below must not
   // treat this as an off-chart click. A flag on the event object survives
@@ -1461,8 +1471,17 @@ function renderHome() {
   $('nextPeriod').disabled = range.start >= P.periodRange(period, P.todayISO()).start;
   $('statSpent').textContent = fmt(t.spent);
   $('statIncome').textContent = fmt(t.income);
-  $('statNet').textContent = fmt(t.net);
-  $('statNet').className = t.net < 0 ? 'red' : 'green';
+  // Hero picker: the big number shows the total net, the net with rent
+  // (Housing) added back, or one category's spending — Justin's dropdown
+  // on the hero label (2026-12-05). The choice sticks on-device.
+  var hp = state.heroPick || 'total';
+  if ($('heroPick').value !== hp) $('heroPick').value = hp;
+  var heroVal, heroCls;
+  if (hp === 'noret') { heroVal = t.net + (t.byCat.Housing || 0); heroCls = heroVal < 0 ? 'red' : 'green'; }
+  else if (hp.indexOf('cat:') === 0) { heroVal = t.byCat[hp.slice(4)] || 0; heroCls = ''; }
+  else { heroVal = t.net; heroCls = t.net < 0 ? 'red' : 'green'; }
+  $('statNet').textContent = fmt(heroVal);
+  $('statNet').className = heroCls;
   // Pace: for the current month, compare spent vs a straight-line pace to today
   var pace = '';
   if (period === 'month' && range.start <= P.todayISO() && P.todayISO() <= range.end) {
