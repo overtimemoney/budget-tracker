@@ -6,7 +6,7 @@
 var CATEGORIES = ['Dining','Groceries','Transport','Shopping','Bills & Utilities', 'Housing','Entertainment','Health','Travel','Income','Transfer','Other'];
 
 var RULES = [
-  [/chipotle|mcdonald|starbucks|dunkin|wendy|burger|pizza|taco|doordash|uber ?eats|grubhub|restaurant|cafe|coffee|panera|chick-fil-a|subway|kfc|five guys|shake shack/i,'Dining'],
+  [/chipotle|mcdonald|starbucks|dunkin|wendy|burger|pizza|taco|sushi|ramen|mexican|thai|pho|bagel|bakery|bbq|barbecue|eatery|diner|bistro|noodle|dumpling|tavern|doordash|uber ?eats|grubhub|restaurant|cafe|coffee|panera|chick-fil-a|subway|kfc|five guys|shake shack/i,'Dining'],
   [/market basket|trader joe|whole foods|stop ?& ?shop|shaw|hannaford|aldi|kroger|walmart grocery|instacart|grocery|supermarket|costco/i,'Groceries'],
   [/shell|exxon|mobil|bp |gas station|uber(?! ?eats)|lyft|mbta|parking|toll|amtrak|delta|united air|american air|jetblue|southwest|airbnb|hotel/i,'Transport'],
   [/amazon|target|walmart(?! grocery)|best buy|nike|apple store|etsy|ebay|home depot|lowe|tj ?maxx|marshalls/i,'Shopping'],

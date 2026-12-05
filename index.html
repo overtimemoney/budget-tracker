@@ -961,7 +961,7 @@ h1,h2,h3{text-wrap:balance}
 var CATEGORIES = ['Dining','Groceries','Transport','Shopping','Bills & Utilities', 'Housing','Entertainment','Health','Travel','Income','Transfer','Other'];
 
 var RULES = [
-  [/chipotle|mcdonald|starbucks|dunkin|wendy|burger|pizza|taco|doordash|uber ?eats|grubhub|restaurant|cafe|coffee|panera|chick-fil-a|subway|kfc|five guys|shake shack/i,'Dining'],
+  [/chipotle|mcdonald|starbucks|dunkin|wendy|burger|pizza|taco|sushi|ramen|mexican|thai|pho|bagel|bakery|bbq|barbecue|eatery|diner|bistro|noodle|dumpling|tavern|doordash|uber ?eats|grubhub|restaurant|cafe|coffee|panera|chick-fil-a|subway|kfc|five guys|shake shack/i,'Dining'],
   [/market basket|trader joe|whole foods|stop ?& ?shop|shaw|hannaford|aldi|kroger|walmart grocery|instacart|grocery|supermarket|costco/i,'Groceries'],
   [/shell|exxon|mobil|bp |gas station|uber(?! ?eats)|lyft|mbta|parking|toll|amtrak|delta|united air|american air|jetblue|southwest|airbnb|hotel/i,'Transport'],
   [/amazon|target|walmart(?! grocery)|best buy|nike|apple store|etsy|ebay|home depot|lowe|tj ?maxx|marshalls/i,'Shopping'],
@@ -2112,8 +2112,17 @@ $('tsCloseBtn').addEventListener('click', closeTxnSheet);
 $('txnSheet').addEventListener('click', function (e) { if (e.target === $('txnSheet')) closeTxnSheet(); });
 $('tsCat').addEventListener('change', function () {
   var t = tsId ? findTxn(tsId) : null;
-  if (t) { t.category = $('tsCat').value; save(); renderAll(); }
+  if (t) { setCategoryLinked(t, $('tsCat').value); save(); renderAll(); }
 });
+/* A counteracted pair is one expense split across two rows — they share a
+   category, so changing either side's category moves the other with it.
+   (Otherwise the offset's money lands in the target's old category while
+   the rows wear different labels — Justin's Sushi Kingdom case.) */
+function setCategoryLinked(t, cat) {
+  t.category = cat;
+  if (t.offsetFor) { var tg = findTxn(t.offsetFor); if (tg) tg.category = cat; }
+  state.txns.forEach(function (x) { if (x.offsetFor === t.id) x.category = cat; });
+}
 $('tsDeleteBtn').addEventListener('click', function () {
   var t = tsId ? findTxn(tsId) : null;
   if (!t) { closeTxnSheet(); return; }
@@ -2372,7 +2381,7 @@ $('cpGrid').addEventListener('click', function (e) {
   if (!b || !catPickForId) return;
   var t = findTxn(catPickForId);
   if (!t) return;
-  t.category = b.dataset.cat;
+  setCategoryLinked(t, b.dataset.cat);
   save(); closeCatPick(); renderReviewCard(); renderAll();
 });
 $('rvCatPill').addEventListener('click', function () { var t = currentReviewTxn(); if (t) openCatPick(t.id); });

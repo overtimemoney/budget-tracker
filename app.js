@@ -755,8 +755,17 @@ $('tsCloseBtn').addEventListener('click', closeTxnSheet);
 $('txnSheet').addEventListener('click', function (e) { if (e.target === $('txnSheet')) closeTxnSheet(); });
 $('tsCat').addEventListener('change', function () {
   var t = tsId ? findTxn(tsId) : null;
-  if (t) { t.category = $('tsCat').value; save(); renderAll(); }
+  if (t) { setCategoryLinked(t, $('tsCat').value); save(); renderAll(); }
 });
+/* A counteracted pair is one expense split across two rows — they share a
+   category, so changing either side's category moves the other with it.
+   (Otherwise the offset's money lands in the target's old category while
+   the rows wear different labels — Justin's Sushi Kingdom case.) */
+function setCategoryLinked(t, cat) {
+  t.category = cat;
+  if (t.offsetFor) { var tg = findTxn(t.offsetFor); if (tg) tg.category = cat; }
+  state.txns.forEach(function (x) { if (x.offsetFor === t.id) x.category = cat; });
+}
 $('tsDeleteBtn').addEventListener('click', function () {
   var t = tsId ? findTxn(tsId) : null;
   if (!t) { closeTxnSheet(); return; }
@@ -1015,7 +1024,7 @@ $('cpGrid').addEventListener('click', function (e) {
   if (!b || !catPickForId) return;
   var t = findTxn(catPickForId);
   if (!t) return;
-  t.category = b.dataset.cat;
+  setCategoryLinked(t, b.dataset.cat);
   save(); closeCatPick(); renderReviewCard(); renderAll();
 });
 $('rvCatPill').addEventListener('click', function () { var t = currentReviewTxn(); if (t) openCatPick(t.id); });
