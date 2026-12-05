@@ -299,3 +299,27 @@ h1,h2,h3{text-wrap:balance}
 .pickMain{flex:1;min-width:0;display:flex;flex-direction:column}
 .pickMain strong{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pickMain .meta{font-size:12.5px;color:var(--muted)}
+
+/* Spending donut (Where it went), after the reference Justin shared 2026-12-05:
+   colored ring per category, total in the middle, icon rows with % of spend */
+.wwHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wwHead h2{margin-bottom:0}
+.wwToggle{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);cursor:pointer;margin-top:28px}
+.wwToggle input{position:absolute;opacity:0;width:0;height:0}
+.swTrack{width:46px;height:28px;border-radius:999px;background:var(--wash2);position:relative;flex:none;transition:background .18s ease-out}
+.swDot{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s ease-out}
+.wwToggle input:checked + .swTrack{background:var(--green)}
+.wwToggle input:checked + .swTrack .swDot{transform:translateX(18px)}
+.wwToggle input:focus-visible + .swTrack{outline:2px solid var(--focus);outline-offset:2px}
+.donutWrap{position:relative;width:232px;height:232px;margin:10px auto 2px}
+.donutWrap svg{display:block}
+.donutCenter{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;padding:0 44px}
+.donutCenter span{font-size:13.5px;color:var(--muted);line-height:1.35}
+.donutCenter .donutPeriod{margin-bottom:2px}
+.donutCenter strong{font-size:33px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.catRow2{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line-soft)}
+.catChip{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+.catMeta{flex:1;min-width:0;display:flex;flex-direction:column}
+.catName{font-size:15.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.catPct{font-size:13px;color:var(--muted)}
+.catRow2 strong{font-size:16px;font-variant-numeric:tabular-nums}

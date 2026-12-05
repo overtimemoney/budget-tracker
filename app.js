@@ -100,6 +100,7 @@ function shiftAnchor(dir) {
 }
 $('prevPeriod').addEventListener('click', function () { shiftAnchor(-1); });
 $('heroPick').addEventListener('change', function () { state.heroPick = this.value; save(); renderHome(); });
+$('billsToggle').addEventListener('change', function () { state.includeBills = this.checked; save(); renderHome(); });
 $('dayBars').addEventListener('click', function (e) {
   e._barTap = true; // mark the event: the document handler below must not
   // treat this as an off-chart click. A flag on the event object survives
@@ -248,6 +249,20 @@ function weekLabel(startISO, endISO) {
   lbl += ' – ' + (e.getMonth() !== s.getMonth() ? MON[e.getMonth()] + ' ' : '') + e.getDate() + ', ' + e.getFullYear();
   return lbl;
 }
+/* Donut (Where it went) category colors + Lucide icons (ISC, lucide.dev) */
+var CAT_COLORS = { Groceries: '#e5487f', Dining: '#5b7fe8', Transport: '#17a398', Shopping: '#d9a514', 'Bills & Utilities': '#8e6cc8', Housing: '#3f9be0', Entertainment: '#f08c1e', Health: '#43b581', Travel: '#e05d5d', Other: '#9a9a9a', Income: '#00a651', Transfer: '#9a9a9a' };
+var CAT_ICONS = {
+  "Groceries": "<svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"21\" r=\"1\" /> <circle cx=\"19\" cy=\"21\" r=\"1\" /> <path d=\"M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12\" /></svg>",
+  "Dining": "<svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2\" /> <path d=\"M7 2v20\" /> <path d=\"M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7\" /></svg>",
+  "Transport": "<svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2\" /> <circle cx=\"7\" cy=\"17\" r=\"2\" /> <path d=\"M9 17h6\" /> <circle cx=\"17\" cy=\"17\" r=\"2\" /></svg>",
+  "Shopping": "<svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z\" /> <path d=\"M3 6h18\" /> <path d=\"M16 10a4 4 0 0 1-8 0\" /></svg>",
+  "Bills & Utilities": "<svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z\" /> <path d=\"M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8\" /> <path d=\"M12 17.5v-11\" /></svg>",
+  "Housing": "<svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" /> <path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" /></svg>",
+  "Entertainment": "<svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\" /> <path d=\"M13 5v2\" /> <path d=\"M13 17v2\" /> <path d=\"M13 11v2\" /></svg>",
+  "Health": "<svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\" /></svg>",
+  "Travel": "<svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z\" /></svg>",
+  "Other": "<svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z\" /> <circle cx=\"7.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\" /></svg>",
+};
 function renderHome() {
   var range = P.periodRange(period, anchor);
   var t = P.totals(state.txns, range);
@@ -302,10 +317,32 @@ function renderHome() {
     ro.textContent = 'Tap a bar to see that day’s total';
     ro.classList.remove('on');
   }
-  var cats = Object.keys(t.byCat).sort(function (a, b) { return t.byCat[b] - t.byCat[a]; });
+  // Where it went: spending donut + category rows (Justin's reference,
+  // 2026-12-05). "Include bills" off hides the fixed-cost categories
+  // (Housing, Bills & Utilities) from the ring, the center total and the
+  // rows. Only positive categories are drawn; the center total is the sum
+  // of what's in the ring, so the picture always agrees with itself.
+  var showBills = state.includeBills !== false;
+  if ($('billsToggle').checked !== showBills) $('billsToggle').checked = showBills;
+  var BILLS_CATS = { Housing: 1, 'Bills & Utilities': 1 };
+  var cats = Object.keys(t.byCat).filter(function (c) { return t.byCat[c] > 0 && (showBills || !BILLS_CATS[c]); }).sort(function (a, b) { return t.byCat[b] - t.byCat[a]; });
+  var dTotal = cats.reduce(function (s, c) { return s + t.byCat[c]; }, 0);
+  $('donutTotal').textContent = fmt(dTotal);
+  $('donutPeriod').textContent = period === 'month'
+    ? 'in ' + new Date(anchor + 'T12:00:00').toLocaleDateString('en-US', { month: 'long' })
+    : (range.start <= P.todayISO() && P.todayISO() <= range.end ? 'this week' : weekLabel(range.start, range.end));
+  var CIRC = 2 * Math.PI * 52, acc = 0, segs = '';
+  cats.forEach(function (c) {
+    var frac = dTotal > 0 ? t.byCat[c] / dTotal : 0;
+    var len = cats.length > 1 ? Math.max(0, frac * CIRC - 3) : frac * CIRC;
+    segs += '<circle cx="60" cy="60" r="52" fill="none" stroke="' + (CAT_COLORS[c] || '#9a9a9a') + '" stroke-width="11" stroke-dasharray="' + len.toFixed(2) + ' ' + CIRC.toFixed(2) + '" stroke-dashoffset="' + (-acc).toFixed(2) + '" transform="rotate(-90 60 60)"/>';
+    acc += frac * CIRC;
+  });
+  $('donutSvg').innerHTML = '<circle cx="60" cy="60" r="52" fill="none" style="stroke:var(--wash2)" stroke-width="11"/>' + segs;
   $('catList').innerHTML = cats.length ? cats.map(function (c) {
-    var pct = t.spent ? Math.round(t.byCat[c] / t.spent * 100) : 0;
-    return '<div class="catRow"><span>' + esc(c) + '</span><div class="track"><div class="fill" style="width:' + pct + '%"></div></div><strong>' + fmt(t.byCat[c]) + '</strong></div>';
+    var pct = dTotal ? Math.round(t.byCat[c] / dTotal * 100) : 0;
+    var col = CAT_COLORS[c] || '#9a9a9a';
+    return '<div class="catRow2"><span class="catChip" style="background:' + col + '2b;color:' + col + '">' + (CAT_ICONS[c] || '') + '</span><span class="catMeta"><span class="catName">' + esc(c) + '</span><span class="catPct">' + pct + '% of spend</span></span><strong>' + fmt(t.byCat[c]) + '</strong></div>';
   }).join('') : '<p class="hint">Nothing spent in this period yet.</p>';
   var inRange = state.txns.filter(function (x) { return !x.omitted && x.date >= range.start && x.date <= range.end; }).sort(function (a, b) { return b.date.localeCompare(a.date); }).slice(0, 8);
   // With a day tapped in the chart, Recent greys out everything that isn't
