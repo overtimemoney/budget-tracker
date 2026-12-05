@@ -374,3 +374,9 @@ h1,h2,h3{text-wrap:balance}
 .catRow2.open .catChev{transform:rotate(225deg)}
 .catTxns{margin:0 0 6px 56px;border-bottom:1px solid var(--line-soft);animation:rvIn .25s cubic-bezier(.32,.72,0,1)}
 .catTxns .txn{padding:8px 0}
+
+/* Create-category sheet: color swatches + the review grid's Create tile */
+.cnColors{display:flex;flex-wrap:wrap;gap:10px;margin:2px 0 12px}
+.cnSw{width:38px;height:38px;border-radius:50%;border:2px solid transparent;padding:0;min-height:38px}
+.cnSw.sel{outline:2px solid var(--focus);outline-offset:2px}
+.createChip{background:var(--wash2);color:var(--text)}

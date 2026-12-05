@@ -11,12 +11,13 @@ var catExpanded = null; // category whose donut row is expanded into its transac
 var anchor = P.todayISO();
 var unlocked = !state.pin;
 
-function blank() { return { txns: [], budgets: {}, pin: null, recurring: [], rules: [] }; }
+function blank() { return { txns: [], budgets: {}, pin: null, recurring: [], rules: [], customCats: [] }; }
 function load() {
   try { var raw = localStorage.getItem(KEY); if (raw) { var s = JSON.parse(raw); if (s && Array.isArray(s.txns)) return s; } } catch (e) {}
   return blank();
 }
 if (!Array.isArray(state.recurring)) state.recurring = [];
+if (!Array.isArray(state.customCats)) state.customCats = [];
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function fmt(c) { var s = c < 0 ? '-' : ''; return s + '$' + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -150,7 +151,7 @@ function openTxnSheet(id) {
   var backers = state.txns.filter(function (x) { return x.offset && x.offsetFor === t.id && !x.omitted; });
   if (backers.length) detail += ' · Counteracted by ' + backers.map(function (x) { return x.merchant; }).join(', ') + ' −' + fmt(backers.reduce(function (s, x) { return s + x.cents; }, 0));
   $('tsDetail').textContent = detail;
-  $('tsCat').innerHTML = P.CATEGORIES.map(function (c) { return '<option' + (c === t.category ? ' selected' : '') + '>' + c + '</option>'; }).join('');
+  $('tsCat').innerHTML = allCategories().map(function (c) { return '<option' + (c === t.category ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '<option value="__new__">＋ New category…</option>';
   var ob = $('tsOffsetBtn');
   ob.classList.toggle('hidden', t.direction !== 'in');
   ob.textContent = t.offset ? 'Stop offsetting spending' : 'Offset spending…';
@@ -223,7 +224,7 @@ function closeConfirm() { $('confirmSheet').classList.add('hidden'); confirmCb =
 /* ---------- Scroll lock: while any sheet is open, the page behind it stays put ---------- */
 var lockY = 0, scrollLocked = false;
 function syncScrollLock() {
-  var anyOpen = ['confirmSheet', 'omitSheet', 'txnSheet', 'offsetSheet', 'ruleSheet', 'pickSheet', 'catPickSheet', 'reviewView'].some(function (id) { var el = $(id); return el && !el.classList.contains('hidden'); });
+  var anyOpen = ['confirmSheet', 'omitSheet', 'txnSheet', 'offsetSheet', 'ruleSheet', 'pickSheet', 'catPickSheet', 'catNewSheet', 'reviewView'].some(function (id) { var el = $(id); return el && !el.classList.contains('hidden'); });
   if (anyOpen && !scrollLocked) {
     lockY = window.scrollY || 0;
     document.body.style.top = (-lockY) + 'px';
@@ -238,7 +239,7 @@ function syncScrollLock() {
 }
 (function () {
   var mo = new MutationObserver(syncScrollLock);
-  ['confirmSheet', 'omitSheet', 'txnSheet', 'offsetSheet', 'ruleSheet', 'pickSheet', 'catPickSheet', 'reviewView'].forEach(function (id) { var el = $(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ['class'] }); });
+  ['confirmSheet', 'omitSheet', 'txnSheet', 'offsetSheet', 'ruleSheet', 'pickSheet', 'catPickSheet', 'catNewSheet', 'reviewView'].forEach(function (id) { var el = $(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ['class'] }); });
   syncScrollLock();
 })();
 
@@ -266,6 +267,17 @@ var CAT_ICONS = {
   "Income": "<svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\" /> <path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\" /></svg>",
   "Transfer": "<svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m17 2 4 4-4 4\" /> <path d=\"M3 11v-1a4 4 0 0 1 4-4h14\" /> <path d=\"m7 22-4-4 4-4\" /> <path d=\"M21 13v1a4 4 0 0 1-4 4H3\" /></svg>",
 };
+/* Custom categories (Justin's ask, 2026-12-05): user-created categories
+   join the built-ins everywhere — pickers, budgets, the donut, review. */
+function allCategories() {
+  var custom = (state.customCats || []).map(function (c) { return c.name; }).filter(function (n) { return P.CATEGORIES.indexOf(n) < 0; });
+  return P.CATEGORIES.concat(custom);
+}
+function customCat(name) { return (state.customCats || []).filter(function (c) { return c.name === name; })[0] || null; }
+function catColor(c) { var cc = customCat(c); return cc ? cc.color : (CAT_COLORS[c] || '#9a9a9a'); }
+function catIcon(c) { return CAT_ICONS[c] || CAT_ICONS.Other; }
+function darkenHex(hex, f) { var n = parseInt(hex.slice(1), 16); var r = Math.round(((n >> 16) & 255) * f), g = Math.round(((n >> 8) & 255) * f), b = Math.round((n & 255) * f); return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1); }
+function catDeep(c) { var cc = customCat(c); return cc ? darkenHex(cc.color, 0.42) : (CAT_DEEP[c] || '#454545'); }
 function renderHome() {
   var range = P.periodRange(period, anchor);
   var t = P.totals(state.txns, range);
@@ -338,15 +350,15 @@ function renderHome() {
   cats.forEach(function (c) {
     var frac = dTotal > 0 ? t.byCat[c] / dTotal : 0;
     var len = cats.length > 1 ? Math.max(0, frac * CIRC - 3) : frac * CIRC;
-    segs += '<circle cx="60" cy="60" r="52" fill="none" stroke="' + (CAT_COLORS[c] || '#9a9a9a') + '" stroke-width="11" stroke-dasharray="' + len.toFixed(2) + ' ' + CIRC.toFixed(2) + '" stroke-dashoffset="' + (-acc).toFixed(2) + '" transform="rotate(-90 60 60)"/>';
+    segs += '<circle cx="60" cy="60" r="52" fill="none" stroke="' + catColor(c) + '" stroke-width="11" stroke-dasharray="' + len.toFixed(2) + ' ' + CIRC.toFixed(2) + '" stroke-dashoffset="' + (-acc).toFixed(2) + '" transform="rotate(-90 60 60)"/>';
     acc += frac * CIRC;
   });
   $('donutSvg').innerHTML = '<circle cx="60" cy="60" r="52" fill="none" style="stroke:var(--wash2)" stroke-width="11"/>' + segs;
   $('catList').innerHTML = cats.length ? cats.map(function (c) {
     var pct = dTotal ? Math.round(t.byCat[c] / dTotal * 100) : 0;
-    var col = CAT_COLORS[c] || '#9a9a9a';
+    var col = catColor(c);
     var open = catExpanded === c;
-    var h = '<div class="catRow2' + (open ? ' open' : '') + '" data-cat="' + esc(c) + '"><span class="catChip" style="background:' + col + '2b;color:' + col + '">' + (CAT_ICONS[c] || '') + '</span><span class="catMeta"><span class="catName">' + esc(c) + '</span><span class="catPct">' + pct + '% of spend</span></span><strong>' + fmt(t.byCat[c]) + '</strong><span class="catChev" aria-hidden="true"></span></div>';
+    var h = '<div class="catRow2' + (open ? ' open' : '') + '" data-cat="' + esc(c) + '"><span class="catChip" style="background:' + col + '2b;color:' + col + '">' + catIcon(c) + '</span><span class="catMeta"><span class="catName">' + esc(c) + '</span><span class="catPct">' + pct + '% of spend</span></span><strong>' + fmt(t.byCat[c]) + '</strong><span class="catChev" aria-hidden="true"></span></div>';
     if (open) {
       // Tapping a category expands it into the period's transactions in
       // that category (Justin's ask, 2026-12-05). Money-out rows plus any
@@ -468,7 +480,7 @@ $('recAdd').addEventListener('click', function () {
 function renderBudgets() {
   var range = P.periodRange('month', P.todayISO());
   var t = P.totals(state.txns, range);
-  $('budgetList').innerHTML = P.CATEGORIES.filter(function (c) { return c !== 'Income' && c !== 'Transfer'; }).map(function (c) {
+  $('budgetList').innerHTML = allCategories().filter(function (c) { return c !== 'Income' && c !== 'Transfer'; }).map(function (c) {
     var spent = t.byCat[c] || 0, limit = state.budgets[c] || 0;
     var pct = limit ? Math.min(100, Math.round(spent / limit * 100)) : 0;
     var over = limit && spent > limit;
@@ -755,7 +767,9 @@ $('tsCloseBtn').addEventListener('click', closeTxnSheet);
 $('txnSheet').addEventListener('click', function (e) { if (e.target === $('txnSheet')) closeTxnSheet(); });
 $('tsCat').addEventListener('change', function () {
   var t = tsId ? findTxn(tsId) : null;
-  if (t) { setCategoryLinked(t, $('tsCat').value); save(); renderAll(); }
+  if (!t) return;
+  if ($('tsCat').value === '__new__') { $('tsCat').value = t.category; openCatNew({ from: 'txn', id: t.id }); return; }
+  setCategoryLinked(t, $('tsCat').value); save(); renderAll();
 });
 /* A counteracted pair is one expense split across two rows — they share a
    category, so changing either side's category moves the other with it.
@@ -931,15 +945,15 @@ function renderReviewCard() {
   }
   $('reviewDone').classList.add('hidden');
   card.classList.remove('hidden'); $('reviewActions').classList.remove('hidden');
-  card.style.background = CAT_DEEP[t.category] || '#454545';
+  card.style.background = catDeep(t.category);
   card.style.transform = ''; card.style.transition = '';
   $('rvStampOk').style.opacity = 0; $('rvStampSkip').style.opacity = 0;
   card.classList.remove('rvIn'); void card.offsetWidth; card.classList.add('rvIn');
   $('rvDate').textContent = new Date(t.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase();
   $('rvMerchant').textContent = t.merchant;
   $('rvAmount').textContent = (t.direction === 'in' ? '+' : '') + fmt(t.cents);
-  var col = CAT_COLORS[t.category] || '#9a9a9a';
-  $('rvCatIcon').innerHTML = CAT_ICONS[t.category] || '';
+  var col = catColor(t.category);
+  $('rvCatIcon').innerHTML = catIcon(t.category);
   $('rvCatIcon').style.color = col;
   $('rvCatName').textContent = t.category;
   $('rvRaw').textContent = showNote(t) ? t.note : t.merchant.toUpperCase();
@@ -1002,8 +1016,8 @@ function openCatPick(id) {
   var t = findTxn(id);
   if (!t) return;
   catPickForId = id;
-  var col = CAT_COLORS[t.category] || '#9a9a9a';
-  $('cpHead').innerHTML = '<span class="catChip" style="background:' + col + '2b;color:' + col + '">' + (CAT_ICONS[t.category] || '') + '</span><strong>' + esc(t.merchant) + '</strong><span class="cpAmt">' + (t.direction === 'in' ? '+' : '−') + fmt(t.cents) + '</span>';
+  var col = catColor(t.category);
+  $('cpHead').innerHTML = '<span class="catChip" style="background:' + col + '2b;color:' + col + '">' + catIcon(t.category) + '</span><strong>' + esc(t.merchant) + '</strong><span class="cpAmt">' + (t.direction === 'in' ? '+' : '−') + fmt(t.cents) + '</span>';
   $('cpSearch').value = '';
   renderCatGrid('');
   $('catPickSheet').classList.remove('hidden');
@@ -1011,15 +1025,18 @@ function openCatPick(id) {
 function closeCatPick() { $('catPickSheet').classList.add('hidden'); catPickForId = null; }
 function renderCatGrid(q) {
   var t = catPickForId ? findTxn(catPickForId) : null;
-  $('cpGrid').innerHTML = P.CATEGORIES.filter(function (c) { return !q || c.toLowerCase().indexOf(q) >= 0; }).map(function (c) {
-    var col = CAT_COLORS[c] || '#9a9a9a';
-    return '<button type="button" class="cpTile' + (t && c === t.category ? ' sel' : '') + '" data-cat="' + esc(c) + '"><span class="catChip" style="background:' + col + '2b;color:' + col + '">' + (CAT_ICONS[c] || '') + '</span><span>' + esc(c) + '</span></button>';
-  }).join('') || '<p class="hint">No category matches.</p>';
+  var createTile = q ? '' : '<button type="button" class="cpTile" data-create="1"><span class="catChip createChip"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span><span>Create Category</span></button>';
+  $('cpGrid').innerHTML = createTile + (allCategories().filter(function (c) { return !q || c.toLowerCase().indexOf(q) >= 0; }).map(function (c) {
+    var col = catColor(c);
+    return '<button type="button" class="cpTile' + (t && c === t.category ? ' sel' : '') + '" data-cat="' + esc(c) + '"><span class="catChip" style="background:' + col + '2b;color:' + col + '">' + catIcon(c) + '</span><span>' + esc(c) + '</span></button>';
+  }).join('') || '<p class="hint">No category matches.</p>');
 }
 $('cpCancelBtn').addEventListener('click', closeCatPick);
 $('catPickSheet').addEventListener('click', function (e) { if (e.target === $('catPickSheet')) closeCatPick(); });
 $('cpSearch').addEventListener('input', function () { renderCatGrid(this.value.trim().toLowerCase()); });
 $('cpGrid').addEventListener('click', function (e) {
+  var cr = e.target.closest ? e.target.closest('[data-create]') : null;
+  if (cr) { openCatNew({ from: 'review', id: catPickForId }); return; }
   var b = e.target.closest ? e.target.closest('[data-cat]') : null;
   if (!b || !catPickForId) return;
   var t = findTxn(catPickForId);
@@ -1029,6 +1046,55 @@ $('cpGrid').addEventListener('click', function (e) {
 });
 $('rvCatPill').addEventListener('click', function () { var t = currentReviewTxn(); if (t) openCatPick(t.id); });
 $('rvEditBtn').addEventListener('click', function () { var t = currentReviewTxn(); if (t) openCatPick(t.id); });
+
+/* ---------- Create a category (from the txn sheet's dropdown or the
+   review grid's Create tile). The new category is applied to the
+   transaction that asked for it, linked partner included. ---------- */
+var catNewCtx = null, cnColor = '#e5487f';
+var CN_PALETTE = ['#e5487f', '#5b7fe8', '#17a398', '#d9a514', '#8e6cc8', '#3f9be0', '#f08c1e', '#43b581', '#e05d5d', '#9a9a9a'];
+function openCatNew(ctx) {
+  catNewCtx = ctx;
+  $('cnName').value = '';
+  cnColor = CN_PALETTE[0];
+  renderCnColors();
+  $('cnError').classList.add('hidden');
+  $('catNewSheet').classList.remove('hidden');
+  setTimeout(function () { try { $('cnName').focus(); } catch (e) {} }, 80);
+}
+function closeCatNew() { $('catNewSheet').classList.add('hidden'); catNewCtx = null; }
+function renderCnColors() {
+  $('cnColors').innerHTML = CN_PALETTE.map(function (col) { return '<button type="button" class="cnSw' + (col === cnColor ? ' sel' : '') + '" data-col="' + col + '" style="background:' + col + '" aria-label="Pick this color"></button>'; }).join('');
+}
+$('cnColors').addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('[data-col]') : null;
+  if (b) { cnColor = b.dataset.col; renderCnColors(); }
+});
+$('cnName').addEventListener('input', function () { $('cnError').classList.add('hidden'); });
+$('cnCancelBtn').addEventListener('click', closeCatNew);
+$('catNewSheet').addEventListener('click', function (e) { if (e.target === $('catNewSheet')) closeCatNew(); });
+$('cnSaveBtn').addEventListener('click', function () {
+  var name = $('cnName').value.trim().replace(/\s+/g, ' ');
+  var err = $('cnError');
+  if (!name) { err.textContent = 'Give the category a name first.'; err.classList.remove('hidden'); return; }
+  if (allCategories().some(function (c) { return c.toLowerCase() === name.toLowerCase(); })) { err.textContent = '“' + name + '” already exists — pick a different name.'; err.classList.remove('hidden'); return; }
+  state.customCats.push({ name: name, color: cnColor });
+  save();
+  // The boot-built dropdowns get the new option live.
+  ['mCat', 'filterCat', 'recCat'].forEach(function (id) { $(id).insertAdjacentHTML('beforeend', '<option>' + esc(name) + '</option>'); });
+  var ctx = catNewCtx;
+  closeCatNew();
+  if (ctx && ctx.id) {
+    var t = findTxn(ctx.id);
+    if (t) {
+      setCategoryLinked(t, name);
+      save();
+      if (ctx.from === 'txn') openTxnSheet(t.id); // refresh the still-open card
+      if (ctx.from === 'review') { closeCatPick(); renderReviewCard(); }
+    }
+  }
+  renderAll();
+  showMsgToast('Category “' + name + '” created.');
+});
 $('tsOffsetBtn').addEventListener('click', function () {
   var t = tsId ? findTxn(tsId) : null;
   if (!t) { closeTxnSheet(); return; }
@@ -1074,7 +1140,7 @@ function openRuleEditor(prefill) {
   $('ruleAmtOp').value = '';
   $('ruleAmt').value = '';
   $('ruleAction').value = 'category';
-  $('ruleCat').innerHTML = P.CATEGORIES.map(function (c) { return '<option>' + c + '</option>'; }).join('');
+  $('ruleCat').innerHTML = allCategories().map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('');
   $('ruleCat').value = prefill && prefill.category && prefill.category !== 'Income' ? prefill.category : 'Other';
   $('ruleName').value = '';
   syncRuleParamVisibility();
@@ -1395,7 +1461,7 @@ $('restoreFile').addEventListener('change', function () {
     try {
       var s = JSON.parse(String(reader.result || ''));
       if (!s || !Array.isArray(s.txns)) throw new Error('bad file');
-      state = { txns: s.txns, budgets: s.budgets || {}, pin: state.pin, recurring: s.recurring || [], rules: s.rules || [] }; save(); renderAll();
+      state = { txns: s.txns, budgets: s.budgets || {}, pin: state.pin, recurring: s.recurring || [], rules: s.rules || [], customCats: s.customCats || [] }; save(); renderAll();
       $('settingsResult').textContent = 'Backup restored: ' + state.txns.length + ' transactions.';
     } catch (e) { $('settingsResult').textContent = 'That file isn’t a valid backup — nothing was changed.'; }
     $('restoreFile').value = '';
@@ -1523,7 +1589,7 @@ $('reloadBtn2').addEventListener('click', function () { syncAndReload($('reloadB
    the normal close cleanup runs). Dragging UP meets rubber-band resistance —
    offset = 64 * over/(over+150), over = pull past 12px — and springs back. */
 (function () {
-  var CLOSE_BTN = { confirmSheet: 'confirmCancel', omitSheet: 'omitCancelBtn', txnSheet: 'tsCloseBtn', offsetSheet: 'offsetCancelBtn', ruleSheet: 'ruleCancelBtn', pickSheet: 'pickCancelBtn', catPickSheet: 'cpCancelBtn' };
+  var CLOSE_BTN = { confirmSheet: 'confirmCancel', omitSheet: 'omitCancelBtn', txnSheet: 'tsCloseBtn', offsetSheet: 'offsetCancelBtn', ruleSheet: 'ruleCancelBtn', pickSheet: 'pickCancelBtn', catPickSheet: 'cpCancelBtn', catNewSheet: 'cnCancelBtn' };
   Object.keys(CLOSE_BTN).forEach(function (sid) {
     var sheet = $(sid); if (!sheet) return;
     var card = sheet.querySelector('.sheetCard'), grab = sheet.querySelector('.grab');
@@ -1564,10 +1630,10 @@ $('reloadBtn2').addEventListener('click', function () { syncAndReload($('reloadB
 })();
 
 /* ---------- Init ---------- */
-P.CATEGORIES.forEach(function (c) {
-  $('mCat').insertAdjacentHTML('beforeend', '<option>' + c + '</option>');
-  $('filterCat').insertAdjacentHTML('beforeend', '<option>' + c + '</option>');
-  if (c !== 'Income' && c !== 'Transfer') $('recCat').insertAdjacentHTML('beforeend', '<option>' + c + '</option>');
+allCategories().forEach(function (c) {
+  $('mCat').insertAdjacentHTML('beforeend', '<option>' + esc(c) + '</option>');
+  $('filterCat').insertAdjacentHTML('beforeend', '<option>' + esc(c) + '</option>');
+  if (c !== 'Income' && c !== 'Transfer') $('recCat').insertAdjacentHTML('beforeend', '<option>' + esc(c) + '</option>');
 });
 if ($('recCat').querySelector('option[value="Housing"]') || [].some.call($('recCat').options, function (o) { return o.text === 'Housing'; })) $('recCat').value = 'Housing';
 $('mDate').value = P.todayISO();
