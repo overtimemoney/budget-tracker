@@ -323,3 +323,46 @@ h1,h2,h3{text-wrap:balance}
 .catName{font-size:15.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .catPct{font-size:13px;color:var(--muted)}
 .catRow2 strong{font-size:16px;font-variant-numeric:tabular-nums}
+
+/* Review transactions (Justin's reference, 2026-12-05): a dark full-screen
+   card deck. Swipe right / ✓ = reviewed, swipe left / Skip = later, Edit or
+   the category pill opens the category grid. Card color = category deep shade. */
+.reviewBtn{width:100%;display:flex;align-items:center;justify-content:space-between;background:var(--ink);color:var(--bg);border-color:var(--ink);margin:0 0 12px;padding:13px 16px;font-size:15px}
+.reviewBadge{background:var(--green);color:#fff;border-radius:999px;padding:1px 9px;font-size:13px;font-weight:700}
+.reviewView{position:fixed;inset:0;z-index:15;background:#101010;color:#fff;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 18px calc(14px + env(safe-area-inset-bottom))}
+.rvHead{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+.rvHead h2{font-size:19px;color:#fff;text-wrap:balance}
+.rvIconBtn{width:42px;height:42px;border-radius:50%;background:transparent;border:none;color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
+.rvIconBtn:active{transform:scale(.92)}
+.reviewCard{position:relative;flex:1;margin:12px 0 4px;border-radius:26px;padding:24px 20px 22px;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden;touch-action:pan-y;box-shadow:0 18px 44px rgba(0,0,0,.45);will-change:transform}
+@keyframes rvIn{from{opacity:.3;transform:translateY(12px) scale(.985)}}
+.reviewCard.rvIn{animation:rvIn .25s cubic-bezier(.32,.72,0,1)}
+.rvDate{font-size:13px;letter-spacing:.14em;color:rgba(255,255,255,.75);font-weight:600}
+.rvMid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.rvMerchant{font-size:27px;font-weight:700;color:#fff;line-height:1.15}
+.rvAmount{font-size:44px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:6px}
+.rvPill{display:flex;align-items:center;gap:8px;border:1.5px solid rgba(255,255,255,.85);background:transparent;color:#fff;border-radius:999px;padding:9px 16px;font-size:15.5px;font-weight:600;margin-top:20px;min-height:44px}
+.rvPillIcon{display:flex}
+.rvPillIcon svg{width:19px;height:19px}
+.rvRaw{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.12em;font-size:13px;color:rgba(255,255,255,.8);text-transform:uppercase;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rvSource{font-size:14.5px;color:#fff;margin-top:7px}
+.rvStamp{position:absolute;top:20px;display:flex;align-items:center;gap:9px;font-size:20px;font-weight:700;opacity:0;pointer-events:none;z-index:2}
+.rvStamp.ok{left:18px}
+.rvStamp.skip{right:18px}
+.stampIc{width:38px;height:38px;border-radius:50%;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;flex:none}
+.stampIc svg{width:20px;height:20px}
+.rvLeft{text-align:center;color:rgba(255,255,255,.55);font-size:13px;min-height:18px;margin-top:6px}
+.rvActions{display:flex;justify-content:space-around;align-items:flex-start;padding-top:10px}
+.rvAct{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:13.5px;color:#fff}
+.rvCircle{width:64px;height:64px;border-radius:50%;border:1.5px solid rgba(255,255,255,.4);background:rgba(255,255,255,.06);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;transition:transform .15s ease-out}
+.rvCircle.big{background:#fff;color:#111;border-color:#fff}
+.rvCircle:active{transform:scale(.93)}
+.reviewDone{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-size:17px;text-align:center}
+.reviewDone button{background:#fff;color:#111;border-color:#fff;padding:12px 36px}
+.cpHead{display:flex;align-items:center;gap:10px;padding:2px 0 10px}
+.cpHead strong{flex:1;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpAmt{font-weight:700;font-variant-numeric:tabular-nums}
+#cpSearch{margin-bottom:12px}
+.cpGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-height:52vh;overflow-y:auto;overscroll-behavior:contain;padding:2px}
+.cpTile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px 12px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);color:var(--text);font-size:12.5px;font-weight:600}
+.cpTile.sel{border-color:var(--focus-border);box-shadow:0 0 0 1.5px var(--focus-border)}

@@ -337,6 +337,49 @@ h1,h2,h3{text-wrap:balance}
 .catPct{font-size:13px;color:var(--muted)}
 .catRow2 strong{font-size:16px;font-variant-numeric:tabular-nums}
 
+/* Review transactions (Justin's reference, 2026-12-05): a dark full-screen
+   card deck. Swipe right / ✓ = reviewed, swipe left / Skip = later, Edit or
+   the category pill opens the category grid. Card color = category deep shade. */
+.reviewBtn{width:100%;display:flex;align-items:center;justify-content:space-between;background:var(--ink);color:var(--bg);border-color:var(--ink);margin:0 0 12px;padding:13px 16px;font-size:15px}
+.reviewBadge{background:var(--green);color:#fff;border-radius:999px;padding:1px 9px;font-size:13px;font-weight:700}
+.reviewView{position:fixed;inset:0;z-index:15;background:#101010;color:#fff;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 18px calc(14px + env(safe-area-inset-bottom))}
+.rvHead{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+.rvHead h2{font-size:19px;color:#fff;text-wrap:balance}
+.rvIconBtn{width:42px;height:42px;border-radius:50%;background:transparent;border:none;color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
+.rvIconBtn:active{transform:scale(.92)}
+.reviewCard{position:relative;flex:1;margin:12px 0 4px;border-radius:26px;padding:24px 20px 22px;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden;touch-action:pan-y;box-shadow:0 18px 44px rgba(0,0,0,.45);will-change:transform}
+@keyframes rvIn{from{opacity:.3;transform:translateY(12px) scale(.985)}}
+.reviewCard.rvIn{animation:rvIn .25s cubic-bezier(.32,.72,0,1)}
+.rvDate{font-size:13px;letter-spacing:.14em;color:rgba(255,255,255,.75);font-weight:600}
+.rvMid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.rvMerchant{font-size:27px;font-weight:700;color:#fff;line-height:1.15}
+.rvAmount{font-size:44px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:6px}
+.rvPill{display:flex;align-items:center;gap:8px;border:1.5px solid rgba(255,255,255,.85);background:transparent;color:#fff;border-radius:999px;padding:9px 16px;font-size:15.5px;font-weight:600;margin-top:20px;min-height:44px}
+.rvPillIcon{display:flex}
+.rvPillIcon svg{width:19px;height:19px}
+.rvRaw{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.12em;font-size:13px;color:rgba(255,255,255,.8);text-transform:uppercase;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rvSource{font-size:14.5px;color:#fff;margin-top:7px}
+.rvStamp{position:absolute;top:20px;display:flex;align-items:center;gap:9px;font-size:20px;font-weight:700;opacity:0;pointer-events:none;z-index:2}
+.rvStamp.ok{left:18px}
+.rvStamp.skip{right:18px}
+.stampIc{width:38px;height:38px;border-radius:50%;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;flex:none}
+.stampIc svg{width:20px;height:20px}
+.rvLeft{text-align:center;color:rgba(255,255,255,.55);font-size:13px;min-height:18px;margin-top:6px}
+.rvActions{display:flex;justify-content:space-around;align-items:flex-start;padding-top:10px}
+.rvAct{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:13.5px;color:#fff}
+.rvCircle{width:64px;height:64px;border-radius:50%;border:1.5px solid rgba(255,255,255,.4);background:rgba(255,255,255,.06);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;transition:transform .15s ease-out}
+.rvCircle.big{background:#fff;color:#111;border-color:#fff}
+.rvCircle:active{transform:scale(.93)}
+.reviewDone{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-size:17px;text-align:center}
+.reviewDone button{background:#fff;color:#111;border-color:#fff;padding:12px 36px}
+.cpHead{display:flex;align-items:center;gap:10px;padding:2px 0 10px}
+.cpHead strong{flex:1;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpAmt{font-weight:700;font-variant-numeric:tabular-nums}
+#cpSearch{margin-bottom:12px}
+.cpGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-height:52vh;overflow-y:auto;overscroll-behavior:contain;padding:2px}
+.cpTile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px 12px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);color:var(--text);font-size:12.5px;font-weight:600}
+.cpTile.sel{border-color:var(--focus-border);box-shadow:0 0 0 1.5px var(--focus-border)}
+
 </style>
 </head>
 <body>
@@ -508,6 +551,7 @@ h1,h2,h3{text-wrap:balance}
 
   <!-- TRANSACTIONS -->
   <section id="view-txns" class="view hidden">
+    <button id="reviewBtn" class="reviewBtn hidden" type="button"><span>Review transactions</span><span id="reviewCount" class="reviewBadge">0</span></button>
     <input id="searchBox" type="search" placeholder="Search merchant, note…">
     <div class="row gap">
       <select id="filterSource"><option value="">All sources</option><option>BofA</option><option>Capital One</option><option>Venmo</option><option>Gusto</option><option>Manual</option><option>Recurring</option><option>Other</option></select>
@@ -777,6 +821,34 @@ h1,h2,h3{text-wrap:balance}
   </section>
 </main>
 
+
+<div id="reviewView" class="reviewView hidden">
+  <div class="rvHead">
+    <button id="reviewBack" class="rvIconBtn" type="button" aria-label="Back"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7" /> <path d="M19 12H5" /></svg></button>
+    <h2 id="reviewTitle">Review Transactions</h2>
+    <button id="reviewUndoBtn" class="rvIconBtn hidden" type="button" aria-label="Undo last review"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5" /> <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" /></svg></button>
+  </div>
+  <div id="reviewCard" class="reviewCard">
+    <div id="rvStampOk" class="rvStamp ok"><span class="stampIc"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span>Mark as reviewed</div>
+    <div id="rvStampSkip" class="rvStamp skip"><span class="stampIc"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4" /> <line x1="19" x2="19" y1="5" y2="19" /></svg></span>Skip for now</div>
+    <p id="rvDate" class="rvDate"></p>
+    <div class="rvMid">
+      <h3 id="rvMerchant" class="rvMerchant"></h3>
+      <p id="rvAmount" class="rvAmount"></p>
+      <button id="rvCatPill" class="rvPill" type="button"><span id="rvCatIcon" class="rvPillIcon"></span><span id="rvCatName"></span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
+    </div>
+    <p id="rvRaw" class="rvRaw"></p>
+    <p id="rvSource" class="rvSource"></p>
+  </div>
+  <p id="rvLeft" class="rvLeft"></p>
+  <div id="reviewDone" class="reviewDone hidden"><p id="reviewDoneText">All caught up.</p><button id="reviewDoneBtn" type="button">Done</button></div>
+  <div id="reviewActions" class="rvActions">
+    <div class="rvAct"><button id="rvSkipBtn" class="rvCircle" type="button" aria-label="Skip"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4" /> <line x1="19" x2="19" y1="5" y2="19" /></svg></button><span>Skip</span></div>
+    <div class="rvAct"><button id="rvEditBtn" class="rvCircle" type="button" aria-label="Edit category"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" /></svg></button><span>Edit</span></div>
+    <div class="rvAct"><button id="rvOkBtn" class="rvCircle big" type="button" aria-label="Mark reviewed"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></button><span>Reviewed</span></div>
+  </div>
+</div>
+<div id="catPickSheet" class="sheet hidden"><div class="sheetCard"><div class="grab" aria-hidden="true"></div><div id="cpHead" class="cpHead"></div><input id="cpSearch" type="search" placeholder="Search categories" autocomplete="off"><div id="cpGrid" class="cpGrid"></div><div class="sheetBtns"><button id="cpCancelBtn" class="ghost" type="button">Cancel</button></div></div></div>
 <div id="toast" class="toast hidden" role="status"><span id="toastMsg"></span><button id="toastUndo" type="button">Undo</button></div>
 
 
@@ -1499,7 +1571,7 @@ function closeConfirm() { $('confirmSheet').classList.add('hidden'); confirmCb =
 /* ---------- Scroll lock: while any sheet is open, the page behind it stays put ---------- */
 var lockY = 0, scrollLocked = false;
 function syncScrollLock() {
-  var anyOpen = ['confirmSheet', 'omitSheet', 'txnSheet', 'offsetSheet', 'ruleSheet', 'pickSheet'].some(function (id) { var el = $(id); return el && !el.classList.contains('hidden'); });
+  var anyOpen = ['confirmSheet', 'omitSheet', 'txnSheet', 'offsetSheet', 'ruleSheet', 'pickSheet', 'catPickSheet', 'reviewView'].some(function (id) { var el = $(id); return el && !el.classList.contains('hidden'); });
   if (anyOpen && !scrollLocked) {
     lockY = window.scrollY || 0;
     document.body.style.top = (-lockY) + 'px';
@@ -1514,7 +1586,7 @@ function syncScrollLock() {
 }
 (function () {
   var mo = new MutationObserver(syncScrollLock);
-  ['confirmSheet', 'omitSheet', 'txnSheet', 'offsetSheet', 'ruleSheet', 'pickSheet'].forEach(function (id) { var el = $(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ['class'] }); });
+  ['confirmSheet', 'omitSheet', 'txnSheet', 'offsetSheet', 'ruleSheet', 'pickSheet', 'catPickSheet', 'reviewView'].forEach(function (id) { var el = $(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ['class'] }); });
   syncScrollLock();
 })();
 
@@ -1539,6 +1611,8 @@ var CAT_ICONS = {
   "Health": "<svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\" /></svg>",
   "Travel": "<svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z\" /></svg>",
   "Other": "<svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z\" /> <circle cx=\"7.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\" /></svg>",
+  "Income": "<svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\" /> <path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\" /></svg>",
+  "Transfer": "<svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m17 2 4 4-4 4\" /> <path d=\"M3 11v-1a4 4 0 0 1 4-4h14\" /> <path d=\"m7 22-4-4 4-4\" /> <path d=\"M21 13v1a4 4 0 0 1-4 4H3\" /></svg>",
 };
 function renderHome() {
   var range = P.periodRange(period, anchor);
@@ -1663,7 +1737,7 @@ function fileDueRecurring() {
     if (!r.active) return;
     var due = recNext(r), guard = 0;
     while (due <= today && guard < 120) {
-      drafts.push({ date: due, cents: r.cents, direction: 'out', merchant: r.name, source: 'Recurring', category: r.category, note: FREQ_LABEL[r.freq] || r.freq });
+      drafts.push({ date: due, cents: r.cents, direction: 'out', merchant: r.name, source: 'Recurring', category: r.category, note: FREQ_LABEL[r.freq] || r.freq, reviewed: true });
       r.lastFiled = due; due = recAdvance(due, r.freq); changed = true; guard++;
     }
   });
@@ -1857,6 +1931,14 @@ function migrateArtifactFix() {
   state.txns.forEach(function (t) { if (t.source === 'Capital One' && /^capital one purchase$/i.test(t.merchant || '') && t.cents === 91244 && !t.omitted) { t.omitted = true; changed = true; } });
   if (changed) save();
 }
+/* Review feature (2026-12-05): transactions that existed before it shipped
+   are grandfathered as reviewed — only new imports enter the review queue. */
+function migrateReviewFix() {
+  if (state.reviewFixV60) return;
+  state.reviewFixV60 = true;
+  state.txns.forEach(function (t) { if (t.reviewed === undefined) t.reviewed = true; });
+  save();
+}
 function migrateGustoSeenFix() {
   if (state.gustoSeenFixV55) return;
   state.gustoSeenFixV55 = true;
@@ -1911,7 +1993,7 @@ function renderOmitted() {
     return '<div class="txn ' + (t.direction === 'in' ? 'in' : 'out') + '"><div class="txnMain"><strong>' + esc(t.merchant) + '</strong><span class="meta">' + esc(t.date) + ' · ' + esc(t.source) + '</span></div><div class="txnAmt">' + sign + fmt(t.cents) + '</div><button class="ghost small" type="button" data-restore="' + t.id + '">Restore</button></div>';
   }).join('') : '<p class="hint">Nothing omitted right now.</p>';
 }
-function renderAll() { if (!unlocked) return; migrateCountFix(); migrateOmitFix(); migrateArtifactFix(); migrateNoteFix(); migrateMerchantFix(); migrateGustoSeenFix(); fileDueRecurring(); renderRecurring(); renderHome(); renderTxns(); renderBudgets(); renderOmitted(); renderRules(); syncDisplayPrefs(); updatePinStatus(); $('removePinBtn').classList.toggle('hidden', !state.pin); }
+function renderAll() { if (!unlocked) return; migrateCountFix(); migrateOmitFix(); migrateArtifactFix(); migrateNoteFix(); migrateMerchantFix(); migrateGustoSeenFix(); migrateReviewFix(); fileDueRecurring(); renderRecurring(); renderHome(); renderTxns(); renderReviewBtn(); renderBudgets(); renderOmitted(); renderRules(); syncDisplayPrefs(); updatePinStatus(); $('removePinBtn').classList.toggle('hidden', !state.pin); }
 function syncDisplayPrefs() { var tg = $('venmoDescToggle'); if (tg) tg.checked = !state.hideVenmoNotes; }
 $('venmoDescToggle').addEventListener('change', function () { state.hideVenmoNotes = !$('venmoDescToggle').checked; save(); renderAll(); });
 
@@ -1950,7 +2032,7 @@ function applyAllRules(t) { (state.rules || []).forEach(function (r) { if (ruleM
 function matchesAnyRule(t) { return (state.rules || []).some(function (r) { return (r.action || 'omit') === 'omit' && ruleMatches(r, t); }); }
 function findRule(t, action) { return (state.rules || []).filter(function (r) { return (r.action || 'omit') === action && ruleMatches(r, t); })[0] || null; }
 function addTxns(drafts) {
-  var withIds = drafts.map(function (d) { var t = Object.assign({ id: uid() }, d); if (isCardPayment(t)) t.omitted = true; applyAllRules(t); return t; });
+  var withIds = drafts.map(function (d) { var t = Object.assign({ id: uid() }, d); if (t.reviewed === undefined) t.reviewed = false; if (isCardPayment(t)) t.omitted = true; applyAllRules(t); return t; });
   var res = P.dedup(state.txns, withIds);
   state.txns = state.txns.concat(res.added); save(); renderAll();
   return res;
@@ -1985,7 +2067,7 @@ $('manualForm').addEventListener('submit', function (e) {
   if (!cents || cents < 0) return;
   var dir = $('mDir').value, src = $('mSource').value, merchant = $('mMerchant').value.trim();
   var cat = $('mCat').value;
-  var mt = { id: uid(), date: $('mDate').value, cents: cents, direction: dir, merchant: merchant, source: src, category: cat, note: $('mNote').value.trim() };
+  var mt = { id: uid(), date: $('mDate').value, cents: cents, direction: dir, merchant: merchant, source: src, category: cat, note: $('mNote').value.trim(), reviewed: true };
   if (isCardPayment(mt)) mt.omitted = true;
   state.txns.push(mt);
   save(); renderAll();
@@ -2130,6 +2212,144 @@ function applyCounteract(t, target) {
   if (undoTimer) clearTimeout(undoTimer);
   undoTimer = setTimeout(hideUndoToast, 10000);
 }
+
+/* ---------- Review transactions: a card deck for what's new ----------
+   Imports (Gmail sync, paste, CSV) arrive unreviewed; manual adds and
+   recurring filings don't. Reviewed = seen and confirmed. Skip leaves the
+   transaction unreviewed — it comes back next session, not this one. */
+var CAT_DEEP = { Groceries: '#7a2149', Dining: '#2e3a8c', Transport: '#0e4f57', Shopping: '#6e5518', 'Bills & Utilities': '#4b3577', Housing: '#1f4d73', Entertainment: '#8a4d0f', Health: '#1e6b45', Travel: '#7c2d2d', Other: '#454545', Income: '#14532d', Transfer: '#454545' };
+var reviewQueue = [], reviewIdx = 0, reviewDoneCount = 0, reviewUndoStack = [];
+function unreviewedTxns() {
+  return state.txns.filter(function (t) { return !t.omitted && !t.reviewed && t.category !== 'Transfer'; })
+    .sort(function (a, b) { return b.date.localeCompare(a.date); });
+}
+function renderReviewBtn() {
+  var n = unreviewedTxns().length;
+  $('reviewBtn').classList.toggle('hidden', n === 0);
+  $('reviewCount').textContent = n;
+}
+$('reviewBtn').addEventListener('click', openReview);
+function openReview() {
+  reviewQueue = unreviewedTxns().map(function (t) { return t.id; });
+  reviewIdx = 0; reviewDoneCount = 0; reviewUndoStack = [];
+  $('reviewView').classList.remove('hidden');
+  renderReviewCard();
+}
+function closeReview() { $('reviewView').classList.add('hidden'); renderAll(); }
+$('reviewBack').addEventListener('click', closeReview);
+$('reviewDoneBtn').addEventListener('click', closeReview);
+function currentReviewTxn() { return reviewIdx < reviewQueue.length ? findTxn(reviewQueue[reviewIdx]) : null; }
+function renderReviewCard() {
+  var t = currentReviewTxn();
+  $('reviewTitle').textContent = reviewDoneCount > 0 ? reviewDoneCount + ' reviewed' : 'Review Transactions';
+  $('reviewUndoBtn').classList.toggle('hidden', !reviewUndoStack.length);
+  var card = $('reviewCard');
+  if (!t) {
+    card.classList.add('hidden'); $('reviewActions').classList.add('hidden'); $('rvLeft').textContent = '';
+    $('reviewDone').classList.remove('hidden');
+    $('reviewDoneText').textContent = reviewDoneCount > 0 ? 'All caught up — ' + reviewDoneCount + ' reviewed this session.' : 'All caught up. Nothing new to review.';
+    return;
+  }
+  $('reviewDone').classList.add('hidden');
+  card.classList.remove('hidden'); $('reviewActions').classList.remove('hidden');
+  card.style.background = CAT_DEEP[t.category] || '#454545';
+  card.style.transform = ''; card.style.transition = '';
+  $('rvStampOk').style.opacity = 0; $('rvStampSkip').style.opacity = 0;
+  card.classList.remove('rvIn'); void card.offsetWidth; card.classList.add('rvIn');
+  $('rvDate').textContent = new Date(t.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase();
+  $('rvMerchant').textContent = t.merchant;
+  $('rvAmount').textContent = (t.direction === 'in' ? '+' : '') + fmt(t.cents);
+  var col = CAT_COLORS[t.category] || '#9a9a9a';
+  $('rvCatIcon').innerHTML = CAT_ICONS[t.category] || '';
+  $('rvCatIcon').style.color = col;
+  $('rvCatName').textContent = t.category;
+  $('rvRaw').textContent = showNote(t) ? t.note : t.merchant.toUpperCase();
+  $('rvSource').textContent = t.source;
+  var left = reviewQueue.length - reviewIdx;
+  $('rvLeft').textContent = left + (left === 1 ? ' transaction' : ' transactions') + ' to review';
+}
+function reviewAdvance(action) {
+  var t = currentReviewTxn();
+  if (!t) return;
+  if (action === 'reviewed') { t.reviewed = true; reviewUndoStack.push(t.id); reviewDoneCount++; save(); }
+  reviewIdx++;
+  renderReviewCard(); renderReviewBtn();
+}
+$('rvOkBtn').addEventListener('click', function () { reviewAdvance('reviewed'); });
+$('rvSkipBtn').addEventListener('click', function () { reviewAdvance('skip'); });
+$('reviewUndoBtn').addEventListener('click', function () {
+  var id = reviewUndoStack.pop();
+  if (!id) return;
+  var t = findTxn(id);
+  if (t) t.reviewed = false;
+  reviewDoneCount = Math.max(0, reviewDoneCount - 1);
+  var ix = reviewQueue.indexOf(id);
+  if (ix >= 0) reviewIdx = ix;
+  save(); renderReviewCard(); renderReviewBtn();
+});
+/* Swipe: right = reviewed, left = skip, with the tilting card + stamps
+   from Justin's reference screenshots. */
+(function () {
+  var card = $('reviewCard'), drag = null;
+  card.addEventListener('pointerdown', function (e) {
+    if (e.target.closest && e.target.closest('button')) return;
+    drag = { x0: e.clientX, dx: 0 };
+    try { card.setPointerCapture(e.pointerId); } catch (err) {}
+    card.style.transition = 'none';
+    card.classList.remove('rvIn');
+  });
+  card.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    drag.dx = e.clientX - drag.x0;
+    card.style.transform = 'translateX(' + drag.dx + 'px) rotate(' + (drag.dx / 18).toFixed(2) + 'deg)';
+    $('rvStampOk').style.opacity = drag.dx > 12 ? Math.min(1, (drag.dx - 12) / 70) : 0;
+    $('rvStampSkip').style.opacity = drag.dx < -12 ? Math.min(1, (-drag.dx - 12) / 70) : 0;
+  });
+  function endDrag(commit) {
+    if (!drag) return;
+    var dx = drag.dx; drag = null;
+    card.style.transition = 'transform .25s cubic-bezier(.32,.72,0,1)';
+    if (commit && dx > 90) { card.style.transform = 'translateX(112%) rotate(8deg)'; setTimeout(function () { reviewAdvance('reviewed'); }, 180); }
+    else if (commit && dx < -90) { card.style.transform = 'translateX(-112%) rotate(-8deg)'; setTimeout(function () { reviewAdvance('skip'); }, 180); }
+    else { card.style.transform = ''; $('rvStampOk').style.opacity = 0; $('rvStampSkip').style.opacity = 0; }
+  }
+  card.addEventListener('pointerup', function () { endDrag(true); });
+  card.addEventListener('pointercancel', function () { endDrag(false); });
+})();
+
+/* ---------- Category picker grid (from Review's Edit / pill) ---------- */
+var catPickForId = null;
+function openCatPick(id) {
+  var t = findTxn(id);
+  if (!t) return;
+  catPickForId = id;
+  var col = CAT_COLORS[t.category] || '#9a9a9a';
+  $('cpHead').innerHTML = '<span class="catChip" style="background:' + col + '2b;color:' + col + '">' + (CAT_ICONS[t.category] || '') + '</span><strong>' + esc(t.merchant) + '</strong><span class="cpAmt">' + (t.direction === 'in' ? '+' : '−') + fmt(t.cents) + '</span>';
+  $('cpSearch').value = '';
+  renderCatGrid('');
+  $('catPickSheet').classList.remove('hidden');
+}
+function closeCatPick() { $('catPickSheet').classList.add('hidden'); catPickForId = null; }
+function renderCatGrid(q) {
+  var t = catPickForId ? findTxn(catPickForId) : null;
+  $('cpGrid').innerHTML = P.CATEGORIES.filter(function (c) { return !q || c.toLowerCase().indexOf(q) >= 0; }).map(function (c) {
+    var col = CAT_COLORS[c] || '#9a9a9a';
+    return '<button type="button" class="cpTile' + (t && c === t.category ? ' sel' : '') + '" data-cat="' + esc(c) + '"><span class="catChip" style="background:' + col + '2b;color:' + col + '">' + (CAT_ICONS[c] || '') + '</span><span>' + esc(c) + '</span></button>';
+  }).join('') || '<p class="hint">No category matches.</p>';
+}
+$('cpCancelBtn').addEventListener('click', closeCatPick);
+$('catPickSheet').addEventListener('click', function (e) { if (e.target === $('catPickSheet')) closeCatPick(); });
+$('cpSearch').addEventListener('input', function () { renderCatGrid(this.value.trim().toLowerCase()); });
+$('cpGrid').addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('[data-cat]') : null;
+  if (!b || !catPickForId) return;
+  var t = findTxn(catPickForId);
+  if (!t) return;
+  t.category = b.dataset.cat;
+  save(); closeCatPick(); renderReviewCard(); renderAll();
+});
+$('rvCatPill').addEventListener('click', function () { var t = currentReviewTxn(); if (t) openCatPick(t.id); });
+$('rvEditBtn').addEventListener('click', function () { var t = currentReviewTxn(); if (t) openCatPick(t.id); });
 $('tsOffsetBtn').addEventListener('click', function () {
   var t = tsId ? findTxn(tsId) : null;
   if (!t) { closeTxnSheet(); return; }
@@ -2624,7 +2844,7 @@ $('reloadBtn2').addEventListener('click', function () { syncAndReload($('reloadB
    the normal close cleanup runs). Dragging UP meets rubber-band resistance —
    offset = 64 * over/(over+150), over = pull past 12px — and springs back. */
 (function () {
-  var CLOSE_BTN = { confirmSheet: 'confirmCancel', omitSheet: 'omitCancelBtn', txnSheet: 'tsCloseBtn', offsetSheet: 'offsetCancelBtn', ruleSheet: 'ruleCancelBtn', pickSheet: 'pickCancelBtn' };
+  var CLOSE_BTN = { confirmSheet: 'confirmCancel', omitSheet: 'omitCancelBtn', txnSheet: 'tsCloseBtn', offsetSheet: 'offsetCancelBtn', ruleSheet: 'ruleCancelBtn', pickSheet: 'pickCancelBtn', catPickSheet: 'cpCancelBtn' };
   Object.keys(CLOSE_BTN).forEach(function (sid) {
     var sheet = $(sid); if (!sheet) return;
     var card = sheet.querySelector('.sheetCard'), grab = sheet.querySelector('.grab');
