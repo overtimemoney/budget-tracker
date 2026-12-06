@@ -155,9 +155,9 @@ function openTxnSheet(id) {
   tsId = id;
   $('tsMerchant').textContent = t.merchant;
   var detail = (t.direction === 'in' ? '+' : '−') + fmt(t.cents) + ' · ' + t.date + ' · ' + t.source + (venmoDesc(t) ? ' · ' + venmoDesc(t) : '');
-  if (t.offsetFor) { var tg = findTxn(t.offsetFor); if (tg) detail += ' · Counteracts: ' + tg.merchant + ' (' + tg.date + ')'; }
+  if (t.offsetFor) { var tg = findTxn(t.offsetFor); if (tg) detail += ' · Offsets: ' + tg.merchant + ' (' + tg.date + ')'; }
   var backers = state.txns.filter(function (x) { return x.offset && x.offsetFor === t.id && !x.omitted; });
-  if (backers.length) detail += ' · Counteracted by ' + backers.map(function (x) { return x.merchant; }).join(', ') + ' −' + fmt(backers.reduce(function (s, x) { return s + x.cents; }, 0));
+  if (backers.length) detail += ' · Offset by ' + backers.map(function (x) { return x.merchant; }).join(', ') + ' −' + fmt(backers.reduce(function (s, x) { return s + x.cents; }, 0));
   $('tsDetail').textContent = detail;
   $('tsCat').innerHTML = allCategories().map(function (c) { return '<option' + (c === t.category ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '<option value="__new__">＋ New category…</option>';
   $('tsDate').value = t.date;
@@ -944,7 +944,7 @@ function applyCounteract(t, target) {
   t.offset = true; t.offsetFor = target.id; t.category = target.category;
   save(); renderAll();
   counteractSlot = { txn: t, prev: prev };
-  $('toastMsg').textContent = t.merchant + ' +' + fmt(t.cents) + ' now counteracts ' + target.merchant + ' −' + fmt(target.cents);
+  $('toastMsg').textContent = t.merchant + ' +' + fmt(t.cents) + ' now offsets ' + target.merchant + ' −' + fmt(target.cents);
   $('toastUndo').onclick = function () {
     if (counteractSlot) {
       var c = counteractSlot;
