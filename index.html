@@ -249,9 +249,10 @@ button .ic{pointer-events:none}
 .recMain{flex:1;min-width:0}
 .recMain strong{display:block;font-size:14.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .recAmt{font-weight:700;font-variant-numeric:tabular-nums;color:var(--text)}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--bg);border-radius:999px;padding:11px 12px 11px 18px;font-size:14px;font-weight:600;box-shadow:0 8px 28px rgba(0,0,0,.28);max-width:calc(100vw - 32px);animation:toastIn .25s cubic-bezier(.32,.72,0,1)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.92);color:#1c1c1e;border:1px solid rgba(0,0,0,.07);border-radius:999px;padding:9px 10px 9px 16px;font-size:14px;font-weight:500;letter-spacing:-.01em;box-shadow:0 12px 32px rgba(0,0,0,.20);max-width:calc(100vw - 32px);min-height:44px;backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5);animation:toastIn .25s cubic-bezier(.32,.72,0,1)}
+[data-theme="dark"] .toast{background:rgba(44,44,46,.92);color:#fff;border-color:rgba(255,255,255,.13);box-shadow:0 12px 32px rgba(0,0,0,.45)}
 .toast span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.toast button{background:var(--green-bright);color:#000;border:none;border-radius:999px;padding:7px 14px;font-weight:700;flex:none}
+.toast button{background:transparent;color:var(--green);border:none;border-radius:0;padding:6px 8px;font-size:14px;font-weight:600;flex:none}
 .toast.hidden{display:none}
 .sheet{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;overscroll-behavior:contain}
 .sheet.hidden{display:none}
@@ -543,7 +544,7 @@ h1,h2,h3{text-wrap:balance}
 </svg></button>
     </div>
     <div class="cards">
-      <div class="card big"><select id="heroPick" class="heroPick" aria-label="Choose what the big number shows"><option value="total">Net</option><option value="noret">Total − rent</option><option value="cat:Dining">Dining</option><option value="cat:Groceries">Groceries</option><option value="cat:Transport">Transport</option><option value="cat:Shopping">Shopping</option><option value="cat:Bills & Utilities">Bills &amp; Utilities</option><option value="cat:Housing">Housing</option><option value="cat:Entertainment">Entertainment</option><option value="cat:Health">Health</option><option value="cat:Travel">Travel</option><option value="cat:Other">Other</option></select><strong id="statNet">$0.00</strong></div>
+      <div class="card big"><select id="heroPick" class="heroPick" aria-label="Choose what the big number shows"><option value="total">Net</option><option value="noret">Net w/o bills</option><option value="cat:Dining">Dining</option><option value="cat:Groceries">Groceries</option><option value="cat:Transport">Transport</option><option value="cat:Shopping">Shopping</option><option value="cat:Bills & Utilities">Bills &amp; Utilities</option><option value="cat:Housing">Housing</option><option value="cat:Entertainment">Entertainment</option><option value="cat:Health">Health</option><option value="cat:Travel">Travel</option><option value="cat:Other">Other</option></select><strong id="statNet">$0.00</strong></div>
       <div class="card"><span>Income</span><strong id="statIncome" class="green">$0.00</strong></div>
       <div class="card"><span>Spent</span><strong id="statSpent">$0.00</strong></div>
     </div>
@@ -1117,9 +1118,25 @@ function parseNotification(line, fallbackDate) {
     return mk(date, Math.round(parseFloat(m[2].replace(/,/g, '')) * 100), 'out', cm, 'Capital One', '');
   }
 
-  // Venmo: "X paid you $25.00 for ..." / "You paid X $25.00"
-  if ((m = text.match(/^(.+?)\s+paid you\b/im)) && source === 'Venmo' || /paid you/i.test(text)) {
-    merchant = cleanMerchant((text.match(/^(.+?)\s+paid you\b/im) || [])[1] || 'Venmo');
+  // Venmo: "X paid you $25.00 for ..."
+  if (/paid you/i.test(text)) {
+    // The payer's name precedes "paid you" — but Gmail's snippet can lead
+    // with a fused "You paid X $Y X paid you …" run, whose capture is a
+    // whole sentence, not a name (Christopher Sbalbi / Amy Xu, 2026-12-06).
+    // Take the first capture that actually looks like a name. Pass 1: a
+    // capitalized name right before "paid you $" (the email's own header
+    // shape, in the subject, the snippet, or the fused body). Pass 2: the
+    // line-anchored captures, validated.
+    merchant = 'Venmo';
+    var nameM = text.match(/([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+){0,2}) paid you\s*\$/);
+    if (nameM) merchant = cleanMerchant(nameM[1]);
+    if (merchant === 'Venmo') {
+      var caps = text.match(/^(.+?)\s+paid you\b/gim) || [];
+      for (var ci = 0; ci < caps.length; ci++) {
+        var cand = cleanMerchant(caps[ci].replace(/\s+paid you\s*$/i, ''));
+        if (cand && cand.length <= 40 && !/\$/.test(cand) && !/you paid/i.test(cand)) { merchant = cand; break; }
+      }
+    }
     direction = 'in'; source = 'Venmo';
     var noteM = text.match(/paid you[^$]*\$[\d,.]+\s*(?:for\s+)?(.+)$/i);
     var note = venmoNote(text);
@@ -1678,15 +1695,18 @@ function renderHome() {
   $('periodLabel').textContent = label;
   // At the current period the forward arrow is spent: dim it and disable it.
   $('nextPeriod').disabled = range.start >= P.periodRange(period, P.todayISO()).start;
-  $('statSpent').textContent = fmt(t.spent);
-  $('statIncome').textContent = fmt(t.income);
-  // Hero picker: the big number shows the total net, the net with rent
-  // (Housing) added back, or one category's spending — Justin's dropdown
-  // on the hero label (2026-12-05). The choice sticks on-device.
+  // Hero picker: the big number shows the net, the net without bills, or
+  // one category's spending — Justin's dropdown on the hero label. "Bills"
+  // = Housing + Bills & Utilities (same pair the donut toggle excludes).
+  // With "Net w/o bills" picked, the Spent card drops the bills too;
+  // Income never changes. The choice sticks on-device.
   var hp = state.heroPick || 'total';
   if ($('heroPick').value !== hp) $('heroPick').value = hp;
+  var billsBack = (t.byCat.Housing || 0) + (t.byCat['Bills & Utilities'] || 0);
+  $('statSpent').textContent = fmt(hp === 'noret' ? t.spent - billsBack : t.spent);
+  $('statIncome').textContent = fmt(t.income);
   var heroVal, heroCls;
-  if (hp === 'noret') { heroVal = t.net + (t.byCat.Housing || 0); heroCls = heroVal < 0 ? 'red' : 'green'; }
+  if (hp === 'noret') { heroVal = t.net + billsBack; heroCls = heroVal < 0 ? 'red' : 'green'; }
   else if (hp.indexOf('cat:') === 0) { heroVal = t.byCat[hp.slice(4)] || 0; heroCls = ''; }
   else { heroVal = t.net; heroCls = t.net < 0 ? 'red' : 'green'; }
   $('statNet').textContent = fmt(heroVal);
@@ -2011,6 +2031,29 @@ function migrateReviewFix() {
 /* v68: Venmo rows imported while the note fallback was broken carry a chunk
    of email body as their "note" (it contains "See transaction"). The real
    note is still inside that chunk — re-extract it with the fixed parser. */
+/* v69: some incoming Venmo rows got a whole fused sentence as the merchant
+   ("You paid Amy Xu $4.64 Amy Xu") — a real name never contains a $. Strip
+   everything from the $ and the "You paid" lead-in. Same for Venmo notes
+   carrying $ / account boilerplate. Fingerprint: Christopher Sbalbi's note
+   ("Sushi kingdom") never survived to the phone — restore it. */
+function migrateMerchantFixV69() {
+  if (state.merchantFixV69) return;
+  state.merchantFixV69 = true;
+  state.txns.forEach(function (t) {
+    ['merchant', 'origMerchant'].forEach(function (k) {
+      var v = t[k];
+      if (v && v.indexOf('$') >= 0) {
+        var name = v.split('$')[0].replace(/^you paid\s+/i, '').trim();
+        if (name && name.length <= 40 && name.indexOf('$') < 0) t[k] = name;
+      }
+    });
+    if (t.source === 'Venmo' && t.note && (/\$/.test(t.note) || /to your venmo account/i.test(t.note))) {
+      t.note = P.venmoNote(t.note) || '';
+    }
+    if (t.source === 'Venmo' && t.merchant === 'Christopher Sbalbi' && t.cents === 5049 && t.date === '2026-12-05' && !t.note) t.note = 'Sushi kingdom';
+  });
+  save();
+}
 function migrateNoteFixV68() {
   if (state.noteFixV68) return;
   state.noteFixV68 = true;
@@ -2073,7 +2116,7 @@ function renderOmitted() {
     return '<div class="txn ' + (t.direction === 'in' ? 'in' : 'out') + '"><div class="txnMain"><strong>' + esc(t.merchant) + '</strong><span class="meta">' + esc(t.date) + ' · ' + esc(t.source) + '</span></div><div class="txnAmt">' + sign + fmt(t.cents) + '</div><button class="ghost small" type="button" data-restore="' + t.id + '">Restore</button></div>';
   }).join('') : '<p class="hint">Nothing omitted right now.</p>';
 }
-function renderAll() { if (!unlocked) return; migrateCountFix(); migrateOmitFix(); migrateArtifactFix(); migrateNoteFix(); migrateMerchantFix(); migrateGustoSeenFix(); migrateReviewFix(); migrateNoteFixV68(); fileDueRecurring(); renderRecurring(); renderHome(); renderTxns(); renderReviewBtn(); renderBudgets(); renderOmitted(); renderRules(); syncDisplayPrefs(); updatePinStatus(); $('removePinBtn').classList.toggle('hidden', !state.pin); }
+function renderAll() { if (!unlocked) return; migrateCountFix(); migrateOmitFix(); migrateArtifactFix(); migrateNoteFix(); migrateMerchantFix(); migrateGustoSeenFix(); migrateReviewFix(); migrateNoteFixV68(); migrateMerchantFixV69(); fileDueRecurring(); renderRecurring(); renderHome(); renderTxns(); renderReviewBtn(); renderBudgets(); renderOmitted(); renderRules(); syncDisplayPrefs(); updatePinStatus(); $('removePinBtn').classList.toggle('hidden', !state.pin); }
 function syncDisplayPrefs() { var tg = $('venmoDescToggle'); if (tg) tg.checked = !state.hideVenmoNotes; }
 $('venmoDescToggle').addEventListener('change', function () { state.hideVenmoNotes = !$('venmoDescToggle').checked; save(); renderAll(); });
 

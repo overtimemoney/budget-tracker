@@ -153,9 +153,25 @@ function parseNotification(line, fallbackDate) {
     return mk(date, Math.round(parseFloat(m[2].replace(/,/g, '')) * 100), 'out', cm, 'Capital One', '');
   }
 
-  // Venmo: "X paid you $25.00 for ..." / "You paid X $25.00"
-  if ((m = text.match(/^(.+?)\s+paid you\b/im)) && source === 'Venmo' || /paid you/i.test(text)) {
-    merchant = cleanMerchant((text.match(/^(.+?)\s+paid you\b/im) || [])[1] || 'Venmo');
+  // Venmo: "X paid you $25.00 for ..."
+  if (/paid you/i.test(text)) {
+    // The payer's name precedes "paid you" — but Gmail's snippet can lead
+    // with a fused "You paid X $Y X paid you …" run, whose capture is a
+    // whole sentence, not a name (Christopher Sbalbi / Amy Xu, 2026-12-06).
+    // Take the first capture that actually looks like a name. Pass 1: a
+    // capitalized name right before "paid you $" (the email's own header
+    // shape, in the subject, the snippet, or the fused body). Pass 2: the
+    // line-anchored captures, validated.
+    merchant = 'Venmo';
+    var nameM = text.match(/([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+){0,2}) paid you\s*\$/);
+    if (nameM) merchant = cleanMerchant(nameM[1]);
+    if (merchant === 'Venmo') {
+      var caps = text.match(/^(.+?)\s+paid you\b/gim) || [];
+      for (var ci = 0; ci < caps.length; ci++) {
+        var cand = cleanMerchant(caps[ci].replace(/\s+paid you\s*$/i, ''));
+        if (cand && cand.length <= 40 && !/\$/.test(cand) && !/you paid/i.test(cand)) { merchant = cand; break; }
+      }
+    }
     direction = 'in'; source = 'Venmo';
     var noteM = text.match(/paid you[^$]*\$[\d,.]+\s*(?:for\s+)?(.+)$/i);
     var note = venmoNote(text);

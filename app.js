@@ -294,15 +294,18 @@ function renderHome() {
   $('periodLabel').textContent = label;
   // At the current period the forward arrow is spent: dim it and disable it.
   $('nextPeriod').disabled = range.start >= P.periodRange(period, P.todayISO()).start;
-  $('statSpent').textContent = fmt(t.spent);
-  $('statIncome').textContent = fmt(t.income);
-  // Hero picker: the big number shows the total net, the net with rent
-  // (Housing) added back, or one category's spending — Justin's dropdown
-  // on the hero label (2026-12-05). The choice sticks on-device.
+  // Hero picker: the big number shows the net, the net without bills, or
+  // one category's spending — Justin's dropdown on the hero label. "Bills"
+  // = Housing + Bills & Utilities (same pair the donut toggle excludes).
+  // With "Net w/o bills" picked, the Spent card drops the bills too;
+  // Income never changes. The choice sticks on-device.
   var hp = state.heroPick || 'total';
   if ($('heroPick').value !== hp) $('heroPick').value = hp;
+  var billsBack = (t.byCat.Housing || 0) + (t.byCat['Bills & Utilities'] || 0);
+  $('statSpent').textContent = fmt(hp === 'noret' ? t.spent - billsBack : t.spent);
+  $('statIncome').textContent = fmt(t.income);
   var heroVal, heroCls;
-  if (hp === 'noret') { heroVal = t.net + (t.byCat.Housing || 0); heroCls = heroVal < 0 ? 'red' : 'green'; }
+  if (hp === 'noret') { heroVal = t.net + billsBack; heroCls = heroVal < 0 ? 'red' : 'green'; }
   else if (hp.indexOf('cat:') === 0) { heroVal = t.byCat[hp.slice(4)] || 0; heroCls = ''; }
   else { heroVal = t.net; heroCls = t.net < 0 ? 'red' : 'green'; }
   $('statNet').textContent = fmt(heroVal);
@@ -627,6 +630,29 @@ function migrateReviewFix() {
 /* v68: Venmo rows imported while the note fallback was broken carry a chunk
    of email body as their "note" (it contains "See transaction"). The real
    note is still inside that chunk — re-extract it with the fixed parser. */
+/* v69: some incoming Venmo rows got a whole fused sentence as the merchant
+   ("You paid Amy Xu $4.64 Amy Xu") — a real name never contains a $. Strip
+   everything from the $ and the "You paid" lead-in. Same for Venmo notes
+   carrying $ / account boilerplate. Fingerprint: Christopher Sbalbi's note
+   ("Sushi kingdom") never survived to the phone — restore it. */
+function migrateMerchantFixV69() {
+  if (state.merchantFixV69) return;
+  state.merchantFixV69 = true;
+  state.txns.forEach(function (t) {
+    ['merchant', 'origMerchant'].forEach(function (k) {
+      var v = t[k];
+      if (v && v.indexOf('$') >= 0) {
+        var name = v.split('$')[0].replace(/^you paid\s+/i, '').trim();
+        if (name && name.length <= 40 && name.indexOf('$') < 0) t[k] = name;
+      }
+    });
+    if (t.source === 'Venmo' && t.note && (/\$/.test(t.note) || /to your venmo account/i.test(t.note))) {
+      t.note = P.venmoNote(t.note) || '';
+    }
+    if (t.source === 'Venmo' && t.merchant === 'Christopher Sbalbi' && t.cents === 5049 && t.date === '2026-12-05' && !t.note) t.note = 'Sushi kingdom';
+  });
+  save();
+}
 function migrateNoteFixV68() {
   if (state.noteFixV68) return;
   state.noteFixV68 = true;
@@ -689,7 +715,7 @@ function renderOmitted() {
     return '<div class="txn ' + (t.direction === 'in' ? 'in' : 'out') + '"><div class="txnMain"><strong>' + esc(t.merchant) + '</strong><span class="meta">' + esc(t.date) + ' · ' + esc(t.source) + '</span></div><div class="txnAmt">' + sign + fmt(t.cents) + '</div><button class="ghost small" type="button" data-restore="' + t.id + '">Restore</button></div>';
   }).join('') : '<p class="hint">Nothing omitted right now.</p>';
 }
-function renderAll() { if (!unlocked) return; migrateCountFix(); migrateOmitFix(); migrateArtifactFix(); migrateNoteFix(); migrateMerchantFix(); migrateGustoSeenFix(); migrateReviewFix(); migrateNoteFixV68(); fileDueRecurring(); renderRecurring(); renderHome(); renderTxns(); renderReviewBtn(); renderBudgets(); renderOmitted(); renderRules(); syncDisplayPrefs(); updatePinStatus(); $('removePinBtn').classList.toggle('hidden', !state.pin); }
+function renderAll() { if (!unlocked) return; migrateCountFix(); migrateOmitFix(); migrateArtifactFix(); migrateNoteFix(); migrateMerchantFix(); migrateGustoSeenFix(); migrateReviewFix(); migrateNoteFixV68(); migrateMerchantFixV69(); fileDueRecurring(); renderRecurring(); renderHome(); renderTxns(); renderReviewBtn(); renderBudgets(); renderOmitted(); renderRules(); syncDisplayPrefs(); updatePinStatus(); $('removePinBtn').classList.toggle('hidden', !state.pin); }
 function syncDisplayPrefs() { var tg = $('venmoDescToggle'); if (tg) tg.checked = !state.hideVenmoNotes; }
 $('venmoDescToggle').addEventListener('change', function () { state.hideVenmoNotes = !$('venmoDescToggle').checked; save(); renderAll(); });
 

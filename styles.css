@@ -236,9 +236,10 @@ button .ic{pointer-events:none}
 .recMain{flex:1;min-width:0}
 .recMain strong{display:block;font-size:14.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .recAmt{font-weight:700;font-variant-numeric:tabular-nums;color:var(--text)}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--bg);border-radius:999px;padding:11px 12px 11px 18px;font-size:14px;font-weight:600;box-shadow:0 8px 28px rgba(0,0,0,.28);max-width:calc(100vw - 32px);animation:toastIn .25s cubic-bezier(.32,.72,0,1)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.92);color:#1c1c1e;border:1px solid rgba(0,0,0,.07);border-radius:999px;padding:9px 10px 9px 16px;font-size:14px;font-weight:500;letter-spacing:-.01em;box-shadow:0 12px 32px rgba(0,0,0,.20);max-width:calc(100vw - 32px);min-height:44px;backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5);animation:toastIn .25s cubic-bezier(.32,.72,0,1)}
+[data-theme="dark"] .toast{background:rgba(44,44,46,.92);color:#fff;border-color:rgba(255,255,255,.13);box-shadow:0 12px 32px rgba(0,0,0,.45)}
 .toast span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.toast button{background:var(--green-bright);color:#000;border:none;border-radius:999px;padding:7px 14px;font-weight:700;flex:none}
+.toast button{background:transparent;color:var(--green);border:none;border-radius:0;padding:6px 8px;font-size:14px;font-weight:600;flex:none}
 .toast.hidden{display:none}
 .sheet{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;overscroll-behavior:contain}
 .sheet.hidden{display:none}
