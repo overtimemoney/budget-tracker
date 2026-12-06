@@ -3074,7 +3074,12 @@ $('reloadBtn2').addEventListener('click', function () { syncAndReload($('reloadB
       if (dy > 90) {
         card.style.transform = 'translateY(110%)';
         var btn = $(CLOSE_BTN[sid]);
-        setTimeout(function () { if (btn) btn.click(); }, 190);
+        // Clear the tap-through suppression first: this programmatic click
+        // lands ~190ms after the drag, inside the suppression window, and
+        // eating it leaves the sheet open-but-off-screen — backdrop up,
+        // background scroll-locked, screen looking frozen (Justin's phone,
+        // 2026-12-06).
+        setTimeout(function () { card._suppressUntil = 0; if (btn) btn.click(); }, 190);
       } else {
         card.style.transform = '';
         setTimeout(function () { card.style.transition = ''; }, 320);
@@ -3096,6 +3101,7 @@ $('reloadBtn2').addEventListener('click', function () { syncAndReload($('reloadB
     }
     var armed = false, engaged = false, atTop = false, startX = 0;
     card.addEventListener('click', function (e) {
+      if (e.target && e.target.id === CLOSE_BTN[sid]) return; // the sheet's own close button is never a tap-through
       if (card._suppressUntil && Date.now() < card._suppressUntil) { e.stopPropagation(); e.preventDefault(); card._suppressUntil = 0; }
     }, true);
     card.addEventListener('pointerdown', function (e) {
