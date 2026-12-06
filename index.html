@@ -3077,6 +3077,54 @@ $('reloadBtn2').addEventListener('click', function () { syncAndReload($('reloadB
     }
     grab.addEventListener('pointerup', end);
     grab.addEventListener('pointercancel', end);
+    /* Whole-card drag (Justin's ask, 2026-12-06): a downward drag starting
+       anywhere on the card — not just the handle — dismisses it, like a
+       native iOS sheet. It engages only for a mostly-vertical pull that
+       starts with the card (and any inner scroller under the finger, e.g.
+       the counteract list) at its top, so normal scrolling still wins
+       everywhere else. Drags starting on form fields are left alone, and
+       the click that follows a real drag is swallowed so the finger's
+       landing spot doesn't also get tapped. */
+    function innerScrolled(el) {
+      while (el && el !== card) { if (el.scrollTop > 0) return true; el = el.parentElement; }
+      return false;
+    }
+    var armed = false, engaged = false, atTop = false, startX = 0;
+    card.addEventListener('click', function (e) {
+      if (card._suppressUntil && Date.now() < card._suppressUntil) { e.stopPropagation(); e.preventDefault(); card._suppressUntil = 0; }
+    }, true);
+    card.addEventListener('pointerdown', function (e) {
+      if (e.target.closest && e.target.closest('input, select, textarea')) return;
+      startY = e.clientY; startX = e.clientX; dy = 0;
+      armed = true; engaged = false;
+      atTop = card.scrollTop <= 0 && !innerScrolled(e.target);
+    });
+    card.addEventListener('pointermove', function (e) {
+      if (!armed) return;
+      var ndy = e.clientY - startY, ndx = e.clientX - startX;
+      if (!engaged) {
+        if (ndy > 8 && atTop && Math.abs(ndy) > Math.abs(ndx)) {
+          engaged = true; dragging = true;
+          card.style.animation = 'none'; card.style.transition = 'none';
+          if (card.setPointerCapture) { try { card.setPointerCapture(e.pointerId); } catch (err) {} }
+        } else if (Math.abs(ndx) > 8 || ndy < -8) { armed = false; return; }
+        else return;
+      }
+      dy = ndy;
+      if (dy >= 0) card.style.transform = 'translateY(' + dy + 'px)';
+      else { var over = Math.max(0, -dy - 12); card.style.transform = 'translateY(' + (-64 * (over / (over + 150))) + 'px)'; }
+    });
+    card.addEventListener('touchmove', function (e) { if (engaged) e.preventDefault(); }, { passive: false });
+    function endCard() {
+      if (!armed && !engaged) return;
+      armed = false;
+      if (!engaged) return;
+      engaged = false;
+      if (dy > 10) card._suppressUntil = Date.now() + 400;
+      end();
+    }
+    card.addEventListener('pointerup', endCard);
+    card.addEventListener('pointercancel', function () { armed = false; if (engaged) { engaged = false; dy = 0; end(); } });
     // When the sheet hides, clear the drag's inline styles so the next open
     // gets its entrance animation and a clean transform again.
     new MutationObserver(function () {
