@@ -294,20 +294,23 @@ function renderHome() {
   $('periodLabel').textContent = label;
   // At the current period the forward arrow is spent: dim it and disable it.
   $('nextPeriod').disabled = range.start >= P.periodRange(period, P.todayISO()).start;
-  // Hero picker: the big number shows the net, the net without bills, or
-  // one category's spending — Justin's dropdown on the hero label. "Bills"
-  // = Housing + Bills & Utilities (same pair the donut toggle excludes).
-  // With "Net w/o bills" picked, the Spent card drops the bills too;
-  // Income never changes. The choice sticks on-device.
+  // Hero picker: the big number shows the net or one category's spending.
+  // The "Include bills" switch (moved into the hero card, 2026-12-06)
+  // drives BOTH sections: off, the stats drop the bill categories
+  // (Housing + Bills & Utilities) — Net gains them back, Spent loses
+  // them, Income never changes — and the donut below hides them too.
+  // Phones still carrying the retired "Net w/o bills" pick fall back
+  // to Net.
   var hp = state.heroPick || 'total';
+  if (hp === 'noret') { hp = 'total'; state.heroPick = 'total'; }
   if ($('heroPick').value !== hp) $('heroPick').value = hp;
-  var billsBack = (t.byCat.Housing || 0) + (t.byCat['Bills & Utilities'] || 0);
-  $('statSpent').textContent = fmt(hp === 'noret' ? t.spent - billsBack : t.spent);
+  var showBillsTop = state.includeBills !== false;
+  var billsBack = showBillsTop ? 0 : (t.byCat.Housing || 0) + (t.byCat['Bills & Utilities'] || 0);
+  $('statSpent').textContent = fmt(t.spent - billsBack);
   $('statIncome').textContent = fmt(t.income);
   var heroVal, heroCls;
-  if (hp === 'noret') { heroVal = t.net + billsBack; heroCls = heroVal < 0 ? 'red' : 'green'; }
-  else if (hp.indexOf('cat:') === 0) { heroVal = t.byCat[hp.slice(4)] || 0; heroCls = ''; }
-  else { heroVal = t.net; heroCls = t.net < 0 ? 'red' : 'green'; }
+  if (hp.indexOf('cat:') === 0) { heroVal = t.byCat[hp.slice(4)] || 0; heroCls = ''; }
+  else { heroVal = t.net + billsBack; heroCls = heroVal < 0 ? 'red' : 'green'; }
   $('statNet').textContent = fmt(heroVal);
   $('statNet').className = heroCls;
   // Pace: for the current month, compare spent vs a straight-line pace to today

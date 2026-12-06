@@ -319,6 +319,8 @@ h1,h2,h3{text-wrap:balance}
 .wwHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .wwHead h2{margin-bottom:0}
 .wwToggle{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);cursor:pointer;margin-top:28px}
+.heroRow{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.heroRow .wwToggle{margin-top:2px;flex:none}
 .wwToggle input{position:absolute;opacity:0;width:0;height:0}
 .swTrack{width:46px;height:28px;border-radius:999px;background:var(--wash2);position:relative;flex:none;transition:background .18s ease-out}
 .swDot{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s ease-out}
@@ -544,7 +546,7 @@ h1,h2,h3{text-wrap:balance}
 </svg></button>
     </div>
     <div class="cards">
-      <div class="card big"><select id="heroPick" class="heroPick" aria-label="Choose what the big number shows"><option value="total">Net</option><option value="noret">Net w/o bills</option><option value="cat:Dining">Dining</option><option value="cat:Groceries">Groceries</option><option value="cat:Transport">Transport</option><option value="cat:Shopping">Shopping</option><option value="cat:Bills & Utilities">Bills &amp; Utilities</option><option value="cat:Housing">Housing</option><option value="cat:Entertainment">Entertainment</option><option value="cat:Health">Health</option><option value="cat:Travel">Travel</option><option value="cat:Other">Other</option></select><strong id="statNet">$0.00</strong></div>
+      <div class="card big"><div class="heroRow"><select id="heroPick" class="heroPick" aria-label="Choose what the big number shows"><option value="total">Net</option><option value="cat:Dining">Dining</option><option value="cat:Groceries">Groceries</option><option value="cat:Transport">Transport</option><option value="cat:Shopping">Shopping</option><option value="cat:Bills & Utilities">Bills &amp; Utilities</option><option value="cat:Housing">Housing</option><option value="cat:Entertainment">Entertainment</option><option value="cat:Health">Health</option><option value="cat:Travel">Travel</option><option value="cat:Other">Other</option></select><label class="wwToggle" for="billsToggle">Include bills <input type="checkbox" id="billsToggle" checked><span class="swTrack"><span class="swDot"></span></span></label></div><strong id="statNet">$0.00</strong></div>
       <div class="card"><span>Income</span><strong id="statIncome" class="green">$0.00</strong></div>
       <div class="card"><span>Spent</span><strong id="statSpent">$0.00</strong></div>
     </div>
@@ -552,7 +554,7 @@ h1,h2,h3{text-wrap:balance}
     <h2>Daily spending</h2>
     <p id="barReadout" class="barReadout">Tap a bar to see that day’s total</p>
     <div id="dayBars" class="bars"></div>
-    <div class="wwHead"><h2>Where it went</h2><label class="wwToggle" for="billsToggle">Include bills <input type="checkbox" id="billsToggle" checked><span class="swTrack"><span class="swDot"></span></span></label></div>
+    <div class="wwHead"><h2>Where it went</h2></div>
     <div class="donutWrap">
       <svg id="donutSvg" viewBox="0 0 120 120" width="232" height="232" aria-hidden="true"></svg>
       <div class="donutCenter"><span>Total spend</span><span id="donutPeriod" class="donutPeriod">this week</span><strong id="donutTotal">$0.00</strong></div>
@@ -1695,20 +1697,23 @@ function renderHome() {
   $('periodLabel').textContent = label;
   // At the current period the forward arrow is spent: dim it and disable it.
   $('nextPeriod').disabled = range.start >= P.periodRange(period, P.todayISO()).start;
-  // Hero picker: the big number shows the net, the net without bills, or
-  // one category's spending — Justin's dropdown on the hero label. "Bills"
-  // = Housing + Bills & Utilities (same pair the donut toggle excludes).
-  // With "Net w/o bills" picked, the Spent card drops the bills too;
-  // Income never changes. The choice sticks on-device.
+  // Hero picker: the big number shows the net or one category's spending.
+  // The "Include bills" switch (moved into the hero card, 2026-12-06)
+  // drives BOTH sections: off, the stats drop the bill categories
+  // (Housing + Bills & Utilities) — Net gains them back, Spent loses
+  // them, Income never changes — and the donut below hides them too.
+  // Phones still carrying the retired "Net w/o bills" pick fall back
+  // to Net.
   var hp = state.heroPick || 'total';
+  if (hp === 'noret') { hp = 'total'; state.heroPick = 'total'; }
   if ($('heroPick').value !== hp) $('heroPick').value = hp;
-  var billsBack = (t.byCat.Housing || 0) + (t.byCat['Bills & Utilities'] || 0);
-  $('statSpent').textContent = fmt(hp === 'noret' ? t.spent - billsBack : t.spent);
+  var showBillsTop = state.includeBills !== false;
+  var billsBack = showBillsTop ? 0 : (t.byCat.Housing || 0) + (t.byCat['Bills & Utilities'] || 0);
+  $('statSpent').textContent = fmt(t.spent - billsBack);
   $('statIncome').textContent = fmt(t.income);
   var heroVal, heroCls;
-  if (hp === 'noret') { heroVal = t.net + billsBack; heroCls = heroVal < 0 ? 'red' : 'green'; }
-  else if (hp.indexOf('cat:') === 0) { heroVal = t.byCat[hp.slice(4)] || 0; heroCls = ''; }
-  else { heroVal = t.net; heroCls = t.net < 0 ? 'red' : 'green'; }
+  if (hp.indexOf('cat:') === 0) { heroVal = t.byCat[hp.slice(4)] || 0; heroCls = ''; }
+  else { heroVal = t.net + billsBack; heroCls = heroVal < 0 ? 'red' : 'green'; }
   $('statNet').textContent = fmt(heroVal);
   $('statNet').className = heroCls;
   // Pace: for the current month, compare spent vs a straight-line pace to today
