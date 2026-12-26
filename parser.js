@@ -173,7 +173,7 @@ function parseNotification(line, fallbackDate) {
   // the whole subject+snippet run as the "merchant" (the colon branch's
   // capture spans lines), producing rows named after the alert itself.
   if (source === 'BofA' && /exceeds .*limit/i.test(text) && (m = text.match(/where:\s*(.+?)(?=\s+(?:view details|this may have occurred|if you made)\b|\n|$)/i))) {
-    var bAmt = text.match(/amount:\s*\$\s*([\d,]+\.\d{2})/i);
+    var bAmt = text.match(/amount:\s*\$\s*([\d,]+)\s*\.\s*(\d{2})/i);
     if (bAmt) {
       var bm = cleanMerchant(m[1].replace(/\s+\.(com|net|org)\b/i, '.$1')
         .replace(/\bMKTPLACE\b/i, 'Marketplace').replace(/\bPMTS\b/i, 'Payments'));
@@ -181,7 +181,7 @@ function parseNotification(line, fallbackDate) {
         .replace(/\.(Com|Net|Org)\b/g, function (s) { return s.toLowerCase(); }).replace(/\bCj\b/g, 'CJ');
       var bDate = text.match(/date:\s*([A-Z][a-z]+ \d{1,2}, \d{4})/i);
       return mk(bDate ? extractDate(bDate[1], date) : date,
-        Math.round(parseFloat(bAmt[1].replace(/,/g, '')) * 100), 'out', bm, 'BofA', '');
+        parseInt(bAmt[1].replace(/,/g, ''), 10) * 100 + parseInt(bAmt[2], 10), 'out', bm, 'BofA', '');
     }
   }
 
