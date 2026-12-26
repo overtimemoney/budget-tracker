@@ -1881,6 +1881,16 @@ function renderHome() {
     $('recentList').innerHTML = dayRows.length
       ? dayRows.map(function (x) { return txnRow(x, true); }).join('')
       : '<p class="hint">No transactions that day.</p>';
+  } else if (period === 'month') {
+    // Month view lists the whole month, not just the latest few (Justin's
+    // ask, 2026-12-26) — the title names the month since "Recent" would
+    // undersell a full month of rows.
+    $('recentTitle').textContent = new Date(anchor + 'T12:00:00').toLocaleDateString('en-US', { month: 'long' }) + ' transactions';
+    var monthRows = state.txns.filter(function (x) { return !x.omitted && x.date >= range.start && x.date <= range.end; })
+      .sort(function (a, b) { return b.date.localeCompare(a.date); });
+    $('recentList').innerHTML = monthRows.length
+      ? monthRows.map(function (x) { return txnRow(x, true); }).join('')
+      : '<p class="hint">No transactions this month yet.</p>';
   } else {
     $('recentTitle').textContent = 'Recent';
     var inRange = state.txns.filter(function (x) { return !x.omitted && x.date >= range.start && x.date <= range.end; }).sort(function (a, b) { return b.date.localeCompare(a.date); }).slice(0, 8);
