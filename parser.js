@@ -376,7 +376,12 @@ function periodRange(kind, anchorISO) {
   return { start: iso(s2), end: iso(e2), days: 7 };
 }
 function totals(txns, range) {
-  var spent = 0, income = 0, byCat = {}, byDay = {};
+  var spent = 0, income = 0, byCat = {}, byDay = {}, byDayNoBills = {};
+  // byDayNoBills mirrors byDay minus the fixed-cost categories, so the
+  // "Include bills" switch can drive the daily bars too (2026-12-26:
+  // Justin caught the bars ignoring the switch — Dec 1 stayed $1,244.87
+  // with bills off, dwarfing every other day).
+  function isBillsCat(c) { return c === 'Housing' || c === 'Bills & Utilities'; }
   var byId = {}; txns.forEach(function (t) { byId[t.id] = t; });
   // Linked offsets ("counteracts"): a money-in txn tied to a specific
   // expense pays THAT expense down — the target's category and day take
@@ -395,6 +400,7 @@ function totals(txns, range) {
       spent += (t.cents - back) - excess;
       byCat[t.category] = (byCat[t.category] || 0) + (t.cents - back);
       byDay[t.date] = (byDay[t.date] || 0) + (t.cents - back);
+      if (!isBillsCat(t.category)) byDayNoBills[t.date] = (byDayNoBills[t.date] || 0) + (t.cents - back);
     }
     else if (t.direction === 'in' && t.category !== 'Transfer') {
       if (t.offset) { // money back that pays down spending instead of counting as income
@@ -405,13 +411,14 @@ function totals(txns, range) {
           spent -= t.cents; // target outside this period: total-only fallback
         } else {
           spent -= t.cents;
-          if (t.category !== 'Income') { byCat[t.category] = (byCat[t.category] || 0) - t.cents; byDay[t.date] = (byDay[t.date] || 0) - t.cents; }
+          if (t.category !== 'Income') { byCat[t.category] = (byCat[t.category] || 0) - t.cents; byDay[t.date] = (byDay[t.date] || 0) - t.cents;
+            if (!isBillsCat(t.category)) byDayNoBills[t.date] = (byDayNoBills[t.date] || 0) - t.cents; }
         }
       } else income += t.cents;
     }
     else if (t.category === 'Transfer') { /* transfers tracked in list, excluded from spent/income */ }
   });
-  return { spent: spent, income: income, net: income - spent, byCat: byCat, byDay: byDay };
+  return { spent: spent, income: income, net: income - spent, byCat: byCat, byDay: byDay, byDayNoBills: byDayNoBills };
 }
 
 /* ---- Gmail alert emails (used by the direct Gmail sync) ----

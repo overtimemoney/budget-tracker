@@ -1343,7 +1343,12 @@ function periodRange(kind, anchorISO) {
   return { start: iso(s2), end: iso(e2), days: 7 };
 }
 function totals(txns, range) {
-  var spent = 0, income = 0, byCat = {}, byDay = {};
+  var spent = 0, income = 0, byCat = {}, byDay = {}, byDayNoBills = {};
+  // byDayNoBills mirrors byDay minus the fixed-cost categories, so the
+  // "Include bills" switch can drive the daily bars too (2026-12-26:
+  // Justin caught the bars ignoring the switch — Dec 1 stayed $1,244.87
+  // with bills off, dwarfing every other day).
+  function isBillsCat(c) { return c === 'Housing' || c === 'Bills & Utilities'; }
   var byId = {}; txns.forEach(function (t) { byId[t.id] = t; });
   // Linked offsets ("counteracts"): a money-in txn tied to a specific
   // expense pays THAT expense down — the target's category and day take
@@ -1362,6 +1367,7 @@ function totals(txns, range) {
       spent += (t.cents - back) - excess;
       byCat[t.category] = (byCat[t.category] || 0) + (t.cents - back);
       byDay[t.date] = (byDay[t.date] || 0) + (t.cents - back);
+      if (!isBillsCat(t.category)) byDayNoBills[t.date] = (byDayNoBills[t.date] || 0) + (t.cents - back);
     }
     else if (t.direction === 'in' && t.category !== 'Transfer') {
       if (t.offset) { // money back that pays down spending instead of counting as income
@@ -1372,13 +1378,14 @@ function totals(txns, range) {
           spent -= t.cents; // target outside this period: total-only fallback
         } else {
           spent -= t.cents;
-          if (t.category !== 'Income') { byCat[t.category] = (byCat[t.category] || 0) - t.cents; byDay[t.date] = (byDay[t.date] || 0) - t.cents; }
+          if (t.category !== 'Income') { byCat[t.category] = (byCat[t.category] || 0) - t.cents; byDay[t.date] = (byDay[t.date] || 0) - t.cents;
+            if (!isBillsCat(t.category)) byDayNoBills[t.date] = (byDayNoBills[t.date] || 0) - t.cents; }
         }
       } else income += t.cents;
     }
     else if (t.category === 'Transfer') { /* transfers tracked in list, excluded from spent/income */ }
   });
-  return { spent: spent, income: income, net: income - spent, byCat: byCat, byDay: byDay };
+  return { spent: spent, income: income, net: income - spent, byCat: byCat, byDay: byDay, byDayNoBills: byDayNoBills };
 }
 
 /* ---- Gmail alert emails (used by the direct Gmail sync) ----
@@ -1768,21 +1775,27 @@ function renderHome() {
   else { heroVal = t.net + billsBack; heroCls = heroVal < 0 ? 'red' : 'green'; }
   $('statNet').textContent = fmt(heroVal);
   $('statNet').className = heroCls;
-  // Pace: for the current month, compare spent vs a straight-line pace to today
+  // Pace: for the current month, compare spent vs a straight-line pace to
+  // today. The bills switch applies here too: off, both the spent figure
+  // and the budget drop the fixed-cost categories.
   var pace = '';
   if (period === 'month' && range.start <= P.todayISO() && P.todayISO() <= range.end) {
     var totalBudget = Object.keys(state.budgets).reduce(function (s, k) { return s + (state.budgets[k] || 0); }, 0);
+    if (!showBillsTop) totalBudget -= (state.budgets.Housing || 0) + (state.budgets['Bills & Utilities'] || 0);
+    var paceSpent = t.spent - billsBack;
     if (totalBudget > 0) {
       var dayOfMonth = +P.todayISO().slice(8, 10);
       var expected = Math.round(totalBudget * dayOfMonth / range.days);
-      pace = 'Budget pace: ' + fmt(t.spent) + ' spent of ' + fmt(totalBudget) + ' budgeted · straight-line pace for today is ' + fmt(expected) + (t.spent <= expected ? ' — you’re on pace' : ' — ahead of pace');
+      pace = 'Budget pace: ' + fmt(paceSpent) + ' spent of ' + fmt(totalBudget) + ' budgeted · straight-line pace for today is ' + fmt(expected) + (paceSpent <= expected ? ' — you’re on pace' : ' — ahead of pace');
     }
   }
   $('paceLine').textContent = pace;
-  // Daily bars
+  // Daily bars — driven by the bills switch like everything else on Home,
+  // so with bills off the rent bar stops dwarfing the rest of the month.
+  var dayTotals = showBillsTop ? t.byDay : (t.byDayNoBills || t.byDay);
   var days = [], cur = new Date(range.start + 'T12:00:00');
   var end = new Date(range.end + 'T12:00:00'), max = 1;
-  while (cur <= end) { var iso = P.todayISO(cur); var v = t.byDay[iso] || 0; if (v > max) max = v; days.push({ iso: iso, v: v, dow: cur.toLocaleDateString('en-US', { weekday: 'narrow' }), dom: cur.getDate() }); cur.setDate(cur.getDate() + 1); }
+  while (cur <= end) { var iso = P.todayISO(cur); var v = dayTotals[iso] || 0; if (v > max) max = v; days.push({ iso: iso, v: v, dow: cur.toLocaleDateString('en-US', { weekday: 'narrow' }), dom: cur.getDate() }); cur.setDate(cur.getDate() + 1); }
   $('dayBars').innerHTML = days.map(function (d, i) {
     // Month view: 30 day-numbers can't each fit a ~12px-wide column — the
     // digits collide. Label only the 1st, every 5th day, and the last day;
@@ -1848,7 +1861,9 @@ function renderHome() {
     // the day was weeks back and none of its rows were in Recent at all).
     // Money-in rows for the day show too, signed, so the day reads whole.
     $('recentTitle').textContent = new Date(selDay.iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-    var dayRows = state.txns.filter(function (x) { return !x.omitted && x.date === barSel; })
+    // With bills off the readout excludes them, so the list does too —
+    // the rows shown are exactly what the readout total is made of.
+    var dayRows = state.txns.filter(function (x) { return !x.omitted && x.date === barSel && (showBillsTop || !BILLS_CATS[x.category]); })
       .sort(function (a, b) { return b.cents - a.cents; });
     $('recentList').innerHTML = dayRows.length
       ? dayRows.map(function (x) { return txnRow(x, true); }).join('')
