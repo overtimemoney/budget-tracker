@@ -11,13 +11,14 @@ var catExpanded = null; // category whose donut row is expanded into its transac
 var anchor = P.todayISO();
 var unlocked = !state.pin;
 
-function blank() { return { txns: [], budgets: {}, pin: null, recurring: [], rules: [], customCats: [] }; }
+function blank() { return { txns: [], budgets: {}, pin: null, recurring: [], rules: [], customCats: [], catMemory: {} }; }
 function load() {
   try { var raw = localStorage.getItem(KEY); if (raw) { var s = JSON.parse(raw); if (s && Array.isArray(s.txns)) return s; } } catch (e) {}
   return blank();
 }
 if (!Array.isArray(state.recurring)) state.recurring = [];
 if (!Array.isArray(state.customCats)) state.customCats = [];
+if (!state.catMemory || typeof state.catMemory !== 'object') state.catMemory = {};
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function fmt(c) { var s = c < 0 ? '-' : ''; return s + '$' + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -85,6 +86,7 @@ document.querySelectorAll('.tab').forEach(function (b) {
 document.querySelectorAll('.segBtn').forEach(function (b) {
   b.addEventListener('click', function () {
     period = b.dataset.period;
+    barSel = null; // the tapped day belonged to the old period's chart
     document.querySelectorAll('.segBtn').forEach(function (x) { x.classList.toggle('active', x === b); });
     renderHome();
   });
@@ -98,7 +100,7 @@ function shiftAnchor(dir) {
   }
   var d = new Date(anchor + 'T12:00:00');
   if (period === 'week') d.setDate(d.getDate() + dir * 7); else d.setMonth(d.getMonth() + dir);
-  anchor = P.todayISO(d); renderHome();
+  anchor = P.todayISO(d); barSel = null; renderHome();
 }
 $('prevPeriod').addEventListener('click', function () { shiftAnchor(-1); });
 $('heroPick').addEventListener('change', function () { state.heroPick = this.value; save(); renderHome(); });
@@ -114,9 +116,13 @@ $('dayBars').addEventListener('click', function (e) {
   renderHome();
 });
 // Clicking anywhere off the chart also clears the day selection (Justin's
-// ask, 2026-11-26) — no need to re-tap the selected bar.
+// ask, 2026-11-26) — no need to re-tap the selected bar. Tapping one of
+// the day's own transaction rows (or anything inside a sheet that row
+// opened) is inspecting the selection, not leaving it, so those clicks
+// don't clear it.
 document.addEventListener('click', function (e) {
   if (!barSel || e._barTap) return;
+  if (e.target.closest && e.target.closest('.txn, [id$="Sheet"]')) return;
   barSel = null;
   renderHome();
 });
@@ -386,10 +392,23 @@ function renderHome() {
     }
     return h;
   }).join('') : '<p class="hint">Nothing spent in this period yet.</p>';
-  var inRange = state.txns.filter(function (x) { return !x.omitted && x.date >= range.start && x.date <= range.end; }).sort(function (a, b) { return b.date.localeCompare(a.date); }).slice(0, 8);
-  // With a day tapped in the chart, Recent greys out everything that isn't
-  // that day — the tapped day's rows stay full-strength so they pop.
-  $('recentList').innerHTML = inRange.map(function (x) { return txnRow(x, true, !!(selDay && x.date !== barSel)); }).join('');
+  if (selDay) {
+    // A tapped day replaces Recent with that day's own transactions, biggest
+    // first — the readout says "$1,244.87 spent" and this list is where it
+    // came from (Justin's ask, 2026-12-26: dimming Recent didn't help when
+    // the day was weeks back and none of its rows were in Recent at all).
+    // Money-in rows for the day show too, signed, so the day reads whole.
+    $('recentTitle').textContent = new Date(selDay.iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    var dayRows = state.txns.filter(function (x) { return !x.omitted && x.date === barSel; })
+      .sort(function (a, b) { return b.cents - a.cents; });
+    $('recentList').innerHTML = dayRows.length
+      ? dayRows.map(function (x) { return txnRow(x, true); }).join('')
+      : '<p class="hint">No transactions that day.</p>';
+  } else {
+    $('recentTitle').textContent = 'Recent';
+    var inRange = state.txns.filter(function (x) { return !x.omitted && x.date >= range.start && x.date <= range.end; }).sort(function (a, b) { return b.date.localeCompare(a.date); }).slice(0, 8);
+    $('recentList').innerHTML = inRange.map(function (x) { return txnRow(x, true); }).join('');
+  }
   $('homeEmpty').classList.toggle('hidden', state.txns.length > 0);
 }
 var txnShown = 120, txnSig = '';
@@ -656,6 +675,80 @@ function migrateMerchantFixV69() {
   });
   save();
 }
+/* v74 (2026-12-26): three parser bugs left wrong rows on the phone, and the
+   categorizer was too weak (Texas Roadhouse filed as Other).
+   1. BofA threshold alerts imported named after their own subject
+      ("Credit card transaction exceeds limit you set…") — the real merchant
+      sat in the body's "Where:" line, which the parser never read. The
+      known rows are renamed by exact fingerprint (amount + date, from the
+      actual alert emails); any other such row becomes an honest
+      "BofA purchase" instead of a sentence.
+   2. Venmo request payments imported under the account holder's own name
+      (the snippet leads with it; the subject names the payer). Renamed by
+      fingerprint to the real payer.
+   3. Gusto's Dec 2026 "Happy payday" format: any Gusto money-in row not
+      already named Paycheck is renamed to it, and the two December payday
+      emails are dropped from the seen set so the fixed parser re-reads
+      them — hash dedup (same date/amount/Paycheck/Gusto) blocks a double
+      if a row already landed under a garbage name.
+   4. Every money-out row still in Other is re-checked once against the
+      expanded merchant dictionary (Texas Roadhouse → Dining, etc.).
+      Linked offset backers then re-sync to their target's category. */
+function migrateCatFixV74() {
+  if (state.catFixV74) return;
+  state.catFixV74 = true;
+  var bofaFix = [
+    [1900, '2026-12-23', 'Amtrak.com', 'Transport'],
+    [4000, '2026-12-15', 'CJ Bus Lines', 'Transport'],
+    [4200, '2026-12-13', 'CJ Bus Lines', 'Transport'],
+    [3160, '2026-12-06', 'Amazon Marketplace Payments', 'Shopping'],
+    [6905, '2026-12-02', 'Amazon.com', 'Shopping'],
+    [2655, '2026-12-01', 'Amazon.com', 'Shopping'],
+    [5095, '2026-12-01', 'Amazon Marketplace Payments', 'Shopping'],
+    [150, '2026-11-30', 'Amazon Prime Payments', 'Bills & Utilities'],
+    [820, '2026-11-29', 'Cloudflare', 'Bills & Utilities'],
+    [2000, '2026-11-25', 'CJ Bus Lines', 'Transport']
+  ];
+  var venmoFix = [
+    [3031, '2026-12-24', 'Timothy Perkins'],
+    [2472, '2026-12-24', 'Tyler Donnell'],
+    [5049, '2026-12-05', 'Alexander Pervizi'],
+    [2409, '2026-11-28', 'Timothy Perkins'],
+    [2733, '2026-11-28', 'Tyler Donnell'],
+    [4494, '2026-10-13', 'Timothy Perkins'],
+    [3338, '2026-10-13', 'Tyler Donnell']
+  ];
+  state.txns.forEach(function (t) {
+    if (t.source === 'BofA' && /exceeds/i.test(t.merchant || '')) {
+      var hit = bofaFix.filter(function (f) { return f[0] === t.cents && f[1] === t.date; })[0];
+      t.merchant = hit ? hit[2] : 'BofA purchase';
+      if (hit) t.category = hit[3];
+      if (/exceeds/i.test(t.origMerchant || '')) t.origMerchant = t.merchant;
+    }
+    if (t.source === 'Venmo' && t.direction === 'in' && t.merchant === 'Justin Suarez') {
+      var vhit = venmoFix.filter(function (f) { return f[0] === t.cents && f[1] === t.date; })[0];
+      if (vhit) { t.merchant = vhit[2]; if (t.origMerchant === 'Justin Suarez') t.origMerchant = vhit[2]; }
+    }
+    if (t.source === 'Gusto' && t.direction === 'in' && t.merchant !== 'Paycheck') {
+      t.merchant = 'Paycheck'; t.category = 'Income';
+      if (t.origMerchant && t.origMerchant !== 'Paycheck') t.origMerchant = 'Paycheck';
+    }
+  });
+  state.txns.forEach(function (t) {
+    if (t.direction === 'out' && t.category === 'Other' && !t.offsetFor) {
+      var c = P.categorize(t.source === 'Venmo' ? t.merchant + ' ' + (t.note || '') : t.merchant, t.source, 'out');
+      if (c !== 'Other') t.category = c;
+    }
+  });
+  state.txns.forEach(function (t) {
+    if (t.offsetFor) { var tg = findTxn(t.offsetFor); if (tg) t.category = tg.category; }
+  });
+  try {
+    var drop = { '1a265d060c86e8b2': 1, '1a2a8bb869638b62': 1 }; // Dec 11 + Dec 24 Gusto payday emails
+    gmailSet(GMAIL_LS.seen, JSON.stringify(gmailSeen().filter(function (id) { return !drop[id]; })));
+  } catch (e) {}
+  save();
+}
 function migrateNoteFixV68() {
   if (state.noteFixV68) return;
   state.noteFixV68 = true;
@@ -718,7 +811,7 @@ function renderOmitted() {
     return '<div class="txn ' + (t.direction === 'in' ? 'in' : 'out') + '"><div class="txnMain"><strong>' + esc(t.merchant) + '</strong><span class="meta">' + esc(t.date) + ' · ' + esc(t.source) + '</span></div><div class="txnAmt">' + sign + fmt(t.cents) + '</div><button class="ghost small" type="button" data-restore="' + t.id + '">Restore</button></div>';
   }).join('') : '<p class="hint">Nothing omitted right now.</p>';
 }
-function renderAll() { if (!unlocked) return; migrateCountFix(); migrateOmitFix(); migrateArtifactFix(); migrateNoteFix(); migrateMerchantFix(); migrateGustoSeenFix(); migrateReviewFix(); migrateNoteFixV68(); migrateMerchantFixV69(); fileDueRecurring(); renderRecurring(); renderHome(); renderTxns(); renderReviewBtn(); renderBudgets(); renderOmitted(); renderRules(); syncDisplayPrefs(); updatePinStatus(); $('removePinBtn').classList.toggle('hidden', !state.pin); }
+function renderAll() { if (!unlocked) return; migrateCountFix(); migrateOmitFix(); migrateArtifactFix(); migrateNoteFix(); migrateMerchantFix(); migrateGustoSeenFix(); migrateReviewFix(); migrateNoteFixV68(); migrateMerchantFixV69(); migrateCatFixV74(); fileDueRecurring(); renderRecurring(); renderHome(); renderTxns(); renderReviewBtn(); renderBudgets(); renderOmitted(); renderRules(); syncDisplayPrefs(); updatePinStatus(); $('removePinBtn').classList.toggle('hidden', !state.pin); }
 function syncDisplayPrefs() { var tg = $('venmoDescToggle'); if (tg) tg.checked = !state.hideVenmoNotes; }
 $('venmoDescToggle').addEventListener('change', function () { state.hideVenmoNotes = !$('venmoDescToggle').checked; save(); renderAll(); });
 
@@ -756,8 +849,25 @@ function applyRuleTo(t, r) {
 function applyAllRules(t) { (state.rules || []).forEach(function (r) { if (ruleMatches(r, t)) applyRuleTo(t, r); }); }
 function matchesAnyRule(t) { return (state.rules || []).some(function (r) { return (r.action || 'omit') === 'omit' && ruleMatches(r, t); }); }
 function findRule(t, action) { return (state.rules || []).filter(function (r) { return (r.action || 'omit') === action && ruleMatches(r, t); })[0] || null; }
+/* The app learns categories from Justin's own corrections: when he sets a
+   merchant's category once, that merchant files itself the same way on
+   every future import, and any older rows of the same merchant still
+   sitting in Other move with it. Venmo rows are people, not merchants —
+   their category comes from the note, so they're never learned. Explicit
+   rules still win over the learned category (they run after it). */
+function learnCategory(t, cat) {
+  if (!t || t.direction !== 'out' || t.source === 'Venmo' || !cat || cat === 'Income') return;
+  var key = normMerchant(t.merchant);
+  if (!key) return;
+  state.catMemory[key] = cat;
+  if (cat !== 'Other') state.txns.forEach(function (x) {
+    if (x !== t && x.direction === 'out' && x.category === 'Other' && normMerchant(x.merchant) === key) x.category = cat;
+  });
+}
 function addTxns(drafts) {
-  var withIds = drafts.map(function (d) { var t = Object.assign({ id: uid() }, d); if (t.reviewed === undefined) t.reviewed = false; if (isCardPayment(t)) t.omitted = true; applyAllRules(t); return t; });
+  var withIds = drafts.map(function (d) { var t = Object.assign({ id: uid() }, d); if (t.reviewed === undefined) t.reviewed = false; if (isCardPayment(t)) t.omitted = true;
+    if (t.direction === 'out' && t.source !== 'Venmo' && state.catMemory[normMerchant(t.merchant)]) t.category = state.catMemory[normMerchant(t.merchant)];
+    applyAllRules(t); return t; });
   var res = P.dedup(state.txns, withIds);
   state.txns = state.txns.concat(res.added); save(); renderAll();
   return res;
@@ -795,6 +905,7 @@ $('manualForm').addEventListener('submit', function (e) {
   var mt = { id: uid(), date: $('mDate').value, cents: cents, direction: dir, merchant: merchant, source: src, category: cat, note: $('mNote').value.trim(), reviewed: true };
   if (isCardPayment(mt)) mt.omitted = true;
   state.txns.push(mt);
+  learnCategory(mt, cat);
   save(); renderAll();
   $('manualForm').reset(); $('mDate').value = P.todayISO();
   document.querySelector('[data-view="txns"]').click();
@@ -837,6 +948,7 @@ function setCategoryLinked(t, cat) {
   t.category = cat;
   if (t.offsetFor) { var tg = findTxn(t.offsetFor); if (tg) tg.category = cat; }
   state.txns.forEach(function (x) { if (x.offsetFor === t.id) x.category = cat; });
+  learnCategory(t, cat); // one correction teaches the app this merchant
 }
 $('tsDeleteBtn').addEventListener('click', function () {
   var t = tsId ? findTxn(tsId) : null;
@@ -1519,7 +1631,7 @@ $('restoreFile').addEventListener('change', function () {
     try {
       var s = JSON.parse(String(reader.result || ''));
       if (!s || !Array.isArray(s.txns)) throw new Error('bad file');
-      state = { txns: s.txns, budgets: s.budgets || {}, pin: state.pin, recurring: s.recurring || [], rules: s.rules || [], customCats: s.customCats || [] }; save(); renderAll();
+      state = { txns: s.txns, budgets: s.budgets || {}, pin: state.pin, recurring: s.recurring || [], rules: s.rules || [], customCats: s.customCats || [], catMemory: s.catMemory || {} }; save(); renderAll();
       $('settingsResult').textContent = 'Backup restored: ' + state.txns.length + ' transactions.';
     } catch (e) { $('settingsResult').textContent = 'That file isn’t a valid backup — nothing was changed.'; }
     $('restoreFile').value = '';

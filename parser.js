@@ -5,20 +5,29 @@
 
 var CATEGORIES = ['Dining','Groceries','Transport','Shopping','Bills & Utilities', 'Housing','Entertainment','Health','Travel','Income','Transfer','Other'];
 
+/* Auto-categorize by merchant name: a built-in dictionary of chains plus
+   generic words ("roadhouse", "hot pot", "bakery"), checked in order —
+   Dining first so "Uber Eats" never reads as a ride, Travel before
+   Transport so flights/hotels land in Travel, Bills before Shopping so
+   "Amazon Prime" is a subscription, not a purchase. Anything unknown
+   stays Other; the app additionally learns from the user's own category
+   corrections (catMemory in app.js), so one fix teaches it that merchant
+   forever. No AI, no network: merchant names never leave the phone. */
 var RULES = [
-  [/chipotle|mcdonald|starbucks|dunkin|wendy|burger|pizza|taco|sushi|ramen|mexican|thai|pho|bagel|bakery|bbq|barbecue|eatery|diner|bistro|noodle|dumpling|tavern|doordash|uber ?eats|grubhub|restaurant|cafe|coffee|panera|chick-fil-a|subway|kfc|five guys|shake shack/i,'Dining'],
-  [/market basket|trader joe|whole foods|stop ?& ?shop|shaw|hannaford|aldi|kroger|walmart grocery|instacart|grocery|supermarket|costco/i,'Groceries'],
-  [/shell|exxon|mobil|bp |gas station|uber(?! ?eats)|lyft|mbta|parking|toll|amtrak|delta|united air|american air|jetblue|southwest|airbnb|hotel/i,'Transport'],
-  [/amazon|target|walmart(?! grocery)|best buy|nike|apple store|etsy|ebay|home depot|lowe|tj ?maxx|marshalls/i,'Shopping'],
-  [/electric|water bill|comcast|xfinity|verizon|at&t|t-mobile|internet|utility|rent|mortgage|insurance|geico|progressive/i,'Bills & Utilities'],
-  [/netflix|spotify|hulu|hbo|disney|movie|theater|steam|playstation|xbox|ticketmaster/i,'Entertainment'],
-  [/cvs|walgreens|pharmacy|doctor|dental|hospital|clinic|gym|planet fitness/i,'Health']
+  [/tst\*|toast\*|chipotle|mcdonald|starbucks|dunkin|tim hortons|peet|blue bottle|philz|dutch bros|caribou coffee|wendy|burger|pizza|pizzeria|taco|taqueria|burrito|sushi|kura|ramen|kyuramen|ippudo|mexican|thai|pho|bagel|bakery|paris baguette|bbq|barbecue|kbbq|hot pot|shabu|dim sum|izakaya|teriyaki|hibachi|benihana|eatery|diner|bistro|noodle|dumpling|tavern|brewery|brewpub|\bpub\b|roadhouse|steakhouse|steak|grill|kitchen|restaurant|cafe|coffee|espresso|panera|chick|chicken|wings|seafood|oyster|lobster|clam|poke|acai|smoothie|juice|deli|sandwich|soup|salad|sweetgreen|chopt|cava|subway|kfc|popeyes|wingstop|raising cane|five guys|shake shack|smashburger|whataburger|culver|in-n-out|qdoba|jersey mike|jimmy john|firehouse|potbelly|arby|sonic|dairy queen|baskin|cold stone|pinkberry|yogurtland|menchie|froyo|frozen yogurt|berryline|crumbl|insomnia|levain|krispy kreme|donut|doughnut|creamery|ice cream|gelato|gong cha|kung fu tea|sharetea|tiger sugar|chatime|molly tea|boba|bubble tea|\btea\b|pret|au bon pain|le pain|olive garden|applebee|chili's|red lobster|outback|longhorn|cheesecake factory|p\.?f\.? chang|ihop|denny|waffle house|cracker barrel|buffalo wild|hooters|first watch|duckfat|doordash|uber ?eats|grubhub|seamless|postmates|goldbelly|hello ?fresh|blue apron|dinner|lunch|brunch|breakfast|shawarma|shwarma/i,'Dining'],
+  [/market basket|trader joe|whole foods|stop ?& ?shop|shaw'?s\b|hannaford|aldi|kroger|star market|h mart|99 ranch|wegmans|publix|safeway|albertsons|ralphs|vons|food lion|giant eagle|giant food|shoprite|key food|gristedes|morton williams|fairway|zabar|citarella|sprouts|fresh market|grocery outlet|bj'?s wholesale|sam'?s club|amazon fresh|foodtown|walmart grocery|instacart|grocery|supermarket|costco|meijer|hy-vee|winco|piggly/i,'Groceries'],
+  [/delta|united air|american air|jetblue|southwest|alaska air|frontier air|spirit air|hawaiian air|british air|air france|lufthansa|virgin atlantic|aer lingus|icelandair|emirates|qatar air|cathay|airlines|flight|airbnb|vrbo|hotel|motel|hostel|resort|marriott|hilton|hyatt|sheraton|westin|doubletree|holiday inn|hampton inn|comfort inn|best western|la quinta|radisson|wyndham|expedia|booking\.com|hotels\.com|priceline|hotwire|kayak|orbitz|travelocity|cruise|royal caribbean/i,'Travel'],
+  [/shell|exxon|mobil|bp |chevron|texaco|sunoco|citgo|speedway|sheetz|wawa|arco|valero|gas station|uber(?! ?eats)|lyft|mbta|charliecard|commuter rail|amtrak|greyhound|flixbus|megabus|peter pan bus|cj bus|bus lines|ferry|steamship|zipcar|turo|hertz|avis|budget rent|enterprise rent|alamo|sixt|parking|spothero|parkwhiz|toll|ezpass|e-zpass|ipass|fastrak|sunpass|chargepoint|evgo|supercharger|jiffy lube|valvoline|firestone|midas|pep boys|discount tire|city of .*\bpa(?:r|rk|rking)?\b/i,'Transport'],
+  [/^rent$|rent payment|landlord|property management|mortgage|hoa\b|condo fee/i,'Housing'],
+  [/electric|national grid|eversource|con ?ed|pseg|duke energy|pg&e|water bill|sewer|trash|waste management|comcast|xfinity|spectrum|optimum|verizon|at&t|t-mobile|mint mobile|cricket|boost mobile|frontier|centurylink|google fiber|starlink|internet|utility|insurance|geico|progressive|state farm|allstate|liberty mutual|usaa|amazon prime|prime video|apple\.com\/bill|icloud|google one|google storage|microsoft 365|adobe|notion|chatgpt|openai|anthropic|claude|github|cloudflare|godaddy|namecheap|vercel|netlify|supabase|digitalocean|heroku|amazon web|dropbox|1password|nordvpn|expressvpn|nytimes|new york times|washington post|wall street journal|boston globe|substack|patreon|audible|kindle unlimited|youtube premium/i,'Bills & Utilities'],
+  [/amazon|target|walmart(?! grocery)|best buy|nike|apple store|etsy|ebay|home depot|lowe'?s\b|tj ?maxx|marshalls|wayfair|ikea|bed bath|crate & barrel|pottery barn|west elm|anthropologie|urban outfitters|zara|h&m|uniqlo|\bgap\b|old navy|banana republic|j\.crew|madewell|nordstrom|macy|bloomingdale|saks|neiman|sephora|ulta|lululemon|athleta|\brei\b|dick'?s sporting|foot locker|stockx|mercari|poshmark|depop|shein|temu|aliexpress|newegg|micro center|lego|barnes & noble|chewy|petco|petsmart|autozone|advance auto|harbor freight|ace hardware|true value|michaels|hobby lobby|dollar tree|dollar general|family dollar|five below|miniso|daiso|muji|tesolife|blue nile|jared|kay jewelers|zales|tiffany|cartier/i,'Shopping'],
+  [/netflix|spotify|hulu|hbo|disney|paramount|peacock|apple tv|apple music|tidal|crunchyroll|movie|cinema|amc|regal|cinemark|imax|theater|theatre|broadway|concert|festival|comedy|improv|bowling|topgolf|mini golf|arcade|escape room|museum|aquarium|zoo\b|botanical|strawbery banke|steam|epic games|playstation|xbox|nintendo|roblox|twitch|ticketmaster|stubhub|seatgeek|vivid seats|eventbrite/i,'Entertainment'],
+  [/cvs|walgreens|rite aid|duane reade|pharmacy|doctor|dental|dentist|orthodont|hospital|clinic|urgent care|minuteclinic|one medical|quest diagnostics|labcorp|therapy|therapist|counseling|optometrist|lenscrafters|chiropract|physical therapy|massage|\bspa\b|nail salon|barber|hair salon|great clips|supercuts|vitamin shoppe|gnc|iherb|gym|planet fitness|equinox|la fitness|ymca|crunch fitness|anytime fitness|orangetheory|soulcycle|peloton/i,'Health']
 ];
 function categorize(merchant, source, direction) {
   if (direction === 'in') return 'Income';
   var m = String(merchant || '');
   for (var i = 0; i < RULES.length; i++) if (RULES[i][0].test(m)) return RULES[i][1];
-  if (/hotel|airbnb|flight|airlines/i.test(m)) return 'Travel';
   return 'Other';
 }
 
@@ -107,18 +116,22 @@ function parseNotification(line, fallbackDate) {
   // $800 referral gift card) are never picked up. The pay date is in the
   // subject; do NOT run extractDate over the whole body — it would grab the
   // pay-period start date instead.
-  if (/gusto/i.test(text) && /getting paid today|check amount/i.test(text)) {
+  if (/gusto/i.test(text) && /getting paid today|check amount|paycheck amount|happy payday/i.test(text)) {
     // Gusto's layout varies by rendering: in the plain-text part the labels
     // come in a block first and the values after ("Check amount ## ... ##
     // Pay period ## ... $1,977.47 ... 2026-11-09 – 2026-11-22"), so the
     // amount can sit ~110 chars past its label. Take the FIRST $ amount in
     // a wide window after the label — in both layouts that's the check
-    // amount (the $800 referral promo sits far below it).
-    var gm = text.match(/check amount[\s\S]{0,400}?\$([\d,]+\.\d{2})/i);
+    // amount (the $800 referral promo sits far below it). Dec 2026 format:
+    // subject "Happy payday, Justin!", label renamed "Paycheck amount",
+    // pay period as "Dec 7–20", no date in the subject (the email's own
+    // date, passed as fallbackDate, is the pay date).
+    var gm = text.match(/(?:check amount|paycheck amount)[\s\S]{0,400}?\$([\d,]+\.\d{2})/i);
     if (!gm) return null;
     var gd = text.match(/getting paid today\s*\((\d{1,2})\/(\d{1,2})\/(\d{4})\)/i);
     var gdate = gd ? gd[3] + '-' + String(gd[1]).padStart(2, '0') + '-' + String(gd[2]).padStart(2, '0') : (fallbackDate || todayISO());
-    var per = text.match(/pay period[\s\S]{0,200}?(\d{4}-\d{2}-\d{2}\s*[–—-]\s*\d{4}-\d{2}-\d{2})/i);
+    var per = text.match(/pay period[\s\S]{0,200}?(\d{4}-\d{2}-\d{2}\s*[–—-]\s*\d{4}-\d{2}-\d{2})/i) ||
+              text.match(/pay period[\s\S]{0,60}?([A-Z][a-z]{2} \d{1,2}\s*[–—-]\s*(?:[A-Z][a-z]{2} )?\d{1,2})/i);
     return mk(gdate, Math.round(parseFloat(gm[1].replace(/,/g, '')) * 100), 'in', 'Paycheck', 'Gusto', per ? 'Pay period ' + per[1].replace(/\s+/g, ' ') : '');
   }
   var amtM = text.match(/\$\s?([\d,]+\.\d{2}|[\d,]+)/);
@@ -153,18 +166,45 @@ function parseNotification(line, fallbackDate) {
     return mk(date, Math.round(parseFloat(m[2].replace(/,/g, '')) * 100), 'out', cm, 'Capital One', '');
   }
 
-  // Venmo: "X paid you $25.00 for ..."
-  if (/paid you/i.test(text)) {
+  // Bank of America threshold alert: subject "Credit card transaction
+  // exceeds alert limit you set" carries NO merchant or amount — both live
+  // in the body's table ("Amount: $19.00 Date: December 23, 2026 Where:
+  // AMTRAK .COM"). Without this branch the generic parser below grabbed
+  // the whole subject+snippet run as the "merchant" (the colon branch's
+  // capture spans lines), producing rows named after the alert itself.
+  if (source === 'BofA' && /exceeds .*limit/i.test(text) && (m = text.match(/where:\s*(.+?)(?=\s+(?:view details|this may have occurred|if you made)\b|\n|$)/i))) {
+    var bAmt = text.match(/amount:\s*\$\s*([\d,]+\.\d{2})/i);
+    if (bAmt) {
+      var bm = cleanMerchant(m[1].replace(/\s+\.(com|net|org)\b/i, '.$1')
+        .replace(/\bMKTPLACE\b/i, 'Marketplace').replace(/\bPMTS\b/i, 'Payments'));
+      if (/^[A-Z0-9 &.'-]+$/.test(bm)) bm = bm.toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); })
+        .replace(/\.(Com|Net|Org)\b/g, function (s) { return s.toLowerCase(); }).replace(/\bCj\b/g, 'CJ');
+      var bDate = text.match(/date:\s*([A-Z][a-z]+ \d{1,2}, \d{4})/i);
+      return mk(bDate ? extractDate(bDate[1], date) : date,
+        Math.round(parseFloat(bAmt[1].replace(/,/g, '')) * 100), 'out', bm, 'BofA', '');
+    }
+  }
+
+  // Venmo: "X paid you $25.00 for ..." / "X paid your $25.00 request"
+  if (/paid you/i.test(text) || /paid your \$[\d,.]+ request/i.test(text)) {
     // The payer's name precedes "paid you" — but Gmail's snippet can lead
     // with a fused "You paid X $Y X paid you …" run, whose capture is a
     // whole sentence, not a name (Christopher Sbalbi / Amy Xu, 2026-12-06).
-    // Take the first capture that actually looks like a name. Pass 1: a
-    // capitalized name right before "paid you $" (the email's own header
-    // shape, in the subject, the snippet, or the fused body). Pass 2: the
-    // line-anchored captures, validated.
+    // Worse, when someone pays a REQUEST the snippet leads with the
+    // account holder's own name ("Justin Suarez paid you $24.72 Tyler
+    // Donnell paid you $ 24 . 72 …") while the subject names the real
+    // payer ("Tyler Donnell paid your $24.72 request"). So the SUBJECT
+    // (first line) is checked first and wins; only if it names nobody
+    // does the search widen to the snippet/body. Pass 2: line-anchored
+    // captures, validated.
     merchant = 'Venmo';
-    var nameM = text.match(/([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+){0,2}) paid you\s*\$/);
-    if (nameM) merchant = cleanMerchant(nameM[1]);
+    var reqM = firstLine.match(/^(.+?) paid your \$[\d,.]+ request/i);
+    if (reqM && reqM[1].length <= 40 && !/\$/.test(reqM[1])) merchant = cleanMerchant(reqM[1]);
+    if (merchant === 'Venmo') {
+      var nameM = firstLine.match(/([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+){0,2}) paid (?:you|your)\s*\$/)
+               || text.match(/([A-Z][A-Za-z.'-]+(?: [A-Z][A-Za-z.'-]+){0,2}) paid you\s*\$/);
+      if (nameM) merchant = cleanMerchant(nameM[1]);
+    }
     if (merchant === 'Venmo') {
       var caps = text.match(/^(.+?)\s+paid you\b/gim) || [];
       for (var ci = 0; ci < caps.length; ci++) {
@@ -213,8 +253,13 @@ function parseNotification(line, fallbackDate) {
   // Merchant after at/for
   if ((m = text.match(/\$[\d,.]+\s+(?:at|for|to)\s+([^.·\n]+?)(?:\s+on\s+|\s+ending|\.|$)/i))) merchant = cleanMerchant(m[1]);
   else if ((m = text.match(/(?:charge of|purchase of|spent|charged)\s+\$[\d,.]+\s+(?:at\s+)?([^.·\n]+?)(?:\.|$)/i))) merchant = cleanMerchant(m[1]);
-  else if ((m = text.match(/^([^:$]+?)\s*[:\-]\s*\$/))) merchant = cleanMerchant(m[1].replace(/alert|notification|bank of america|capital one/gi, ''));
-  if (!merchant || /^(bank of america|capital one|bofa|alert)$/i.test(merchant)) merchant = source !== 'Other' ? source + ' purchase' : 'Purchase';
+  else if ((m = text.match(/^([^:$\n]+?)\s*[:\-]\s*\$/m))) merchant = cleanMerchant(m[1].replace(/alert|notification|bank of america|capital one/gi, ''));
+  // A merchant capture that's a whole sentence (or the alert's own subject
+  // text) is parser debris, not a name — fall back to an honest placeholder
+  // rather than filing a row named after the email (the BofA threshold
+  // alerts did exactly this before their dedicated branch above).
+  if (!merchant || merchant.length > 45 || /exceeds .*limit|alert limit you set/i.test(merchant) ||
+      /^(bank of america|capital one|bofa|alert)$/i.test(merchant)) merchant = source !== 'Other' ? source + ' purchase' : 'Purchase';
   return mk(date, cents, direction, merchant, source, '');
 }
 function mk(date, cents, direction, merchant, source, note) {
@@ -401,6 +446,7 @@ function parseGmailAlert(from, subject, dateISO) {
     if (/^You paid .+? \$[\d,]+\.\d{2}/.test(subj)) return null;
     if (/^.+? paid \$[\d,]+\.\d{2} to your Venmo account/.test(subj)) return null;
     if (/^.+? paid (?:you )?\$[\d,]+\.\d{2}/.test(subj)) return null;
+    if (/^.+? paid your \$[\d,]+\.\d{2} request/.test(subj)) return null; // request paid: body carries the note
     if (/bank/i.test(subj) && (m = subj.match(/transfer\w*\s+(?:of\s+)?\$([\d,]+\.\d{2})/i))) return mk(date, Math.round(parseFloat(m[1].replace(/,/g, '')) * 100), 'out', 'Bank transfer', 'Venmo', '');
     return null;
   }
