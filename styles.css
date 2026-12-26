@@ -111,6 +111,7 @@ label{font-size:13px;font-weight:600;color:var(--muted)}
 .card.big{grid-column:1/-1;padding:18px 2px 6px}
 .card.big span{font-size:13px}
 .card.big strong{font-size:44px;font-weight:800;letter-spacing:-.03em}
+.pctSaved{font-size:13.5px;font-weight:600;margin-top:3px;font-variant-numeric:tabular-nums}
 .green{color:var(--green)}.red{color:var(--red)}
 .pace{color:var(--body);font-size:13.5px;line-height:1.55;background:var(--wash);
   border-radius:12px;padding:11px 14px;margin:14px 0 0}

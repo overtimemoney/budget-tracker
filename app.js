@@ -319,6 +319,18 @@ function renderHome() {
   else { heroVal = t.net + billsBack; heroCls = heroVal < 0 ? 'red' : 'green'; }
   $('statNet').textContent = fmt(heroVal);
   $('statNet').className = heroCls;
+  // Percent saved (month view only, Justin's ask 2026-12-26): net as a
+  // share of income, small under the big number, in the app green. The
+  // bills switch applies, same as Net. Overspent months read red as
+  // "% over income" rather than a negative percent saved.
+  var pctEl = $('pctSaved');
+  if (period === 'month' && t.income > 0) {
+    var pct = Math.round((t.net + billsBack) / t.income * 100);
+    pctEl.textContent = pct >= 0 ? pct + '% saved' : Math.abs(pct) + '% over income';
+    pctEl.className = 'pctSaved ' + (pct >= 0 ? 'green' : 'red');
+  } else {
+    pctEl.className = 'pctSaved green hidden';
+  }
   // Pace: for the current month, compare spent vs a straight-line pace to
   // today. The bills switch applies here too: off, both the spent figure
   // and the budget drop the fixed-cost categories.
