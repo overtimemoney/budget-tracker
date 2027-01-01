@@ -11,7 +11,7 @@ var catExpanded = null; // category whose donut row is expanded into its transac
 var anchor = P.todayISO();
 var unlocked = !state.pin;
 
-function blank() { return { txns: [], budgets: {}, pin: null, recurring: [], rules: [], customCats: [], catMemory: {} }; }
+function blank() { return { txns: [], budgets: {}, pin: null, recurring: [], rules: [], customCats: [], catMemory: {}, tipPct: 20 }; }
 function load() {
   try { var raw = localStorage.getItem(KEY); if (raw) { var s = JSON.parse(raw); if (s && Array.isArray(s.txns)) return s; } } catch (e) {}
   return blank();
@@ -19,6 +19,7 @@ function load() {
 if (!Array.isArray(state.recurring)) state.recurring = [];
 if (!Array.isArray(state.customCats)) state.customCats = [];
 if (!state.catMemory || typeof state.catMemory !== 'object') state.catMemory = {};
+if (typeof state.tipPct !== 'number' || !(state.tipPct >= 0)) state.tipPct = 20; // default tip % for dining
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function fmt(c) { var s = c < 0 ? '-' : ''; return s + '$' + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -161,12 +162,14 @@ function openTxnSheet(id) {
   tsId = id;
   $('tsMerchant').textContent = t.merchant;
   var detail = (t.direction === 'in' ? '+' : '−') + fmt(t.cents) + ' · ' + t.date + ' · ' + t.source + (venmoDesc(t) ? ' · ' + venmoDesc(t) : '');
+  if (t.tipCents) detail += ' · includes ' + fmt(t.tipCents) + ' tip';
   if (t.offsetFor) { var tg = findTxn(t.offsetFor); if (tg) detail += ' · Offsets: ' + tg.merchant + ' (' + tg.date + ')'; }
   var backers = state.txns.filter(function (x) { return x.offset && x.offsetFor === t.id && !x.omitted; });
   if (backers.length) detail += ' · Offset by ' + backers.map(function (x) { return x.merchant; }).join(', ') + ' −' + fmt(backers.reduce(function (s, x) { return s + x.cents; }, 0));
   $('tsDetail').textContent = detail;
   $('tsCat').innerHTML = allCategories().map(function (c) { return '<option' + (c === t.category ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '<option value="__new__">＋ New category…</option>';
   $('tsDate').value = t.date;
+  renderTipWrap(t);
   var ob = $('tsOffsetBtn');
   ob.classList.toggle('hidden', t.direction !== 'in');
   ob.textContent = t.offset ? 'Stop offsetting spending' : 'Offset spending…';
@@ -968,7 +971,66 @@ $('tsCat').addEventListener('change', function () {
   var t = tsId ? findTxn(tsId) : null;
   if (!t) return;
   if ($('tsCat').value === '__new__') { $('tsCat').value = t.category; openCatNew({ from: 'txn', id: t.id }); return; }
-  setCategoryLinked(t, $('tsCat').value); save(); renderAll();
+  setCategoryLinked(t, $('tsCat').value); save(); renderAll(); openTxnSheet(t.id); // tip row follows the category
+});
+/* ---------- Tip: bank alerts fire before a paper-receipt tip is added, so
+   dining rows can add it here. Default 20%, remembered when changed. ---------- */
+function tipHintText(t) {
+  var pct = parseFloat($('tsTipPct').value);
+  if (!(pct >= 0) || pct > 100) return 'Enter a tip percentage.';
+  var tip = Math.round(t.cents * pct / 100);
+  return pct + '% of ' + fmt(t.cents) + ' = ' + fmt(tip) + ' tip · total ' + fmt(t.cents + tip);
+}
+function renderTipWrap(t) {
+  var wrap = $('tsTipWrap');
+  var show = t.direction === 'out' && t.category === 'Dining';
+  wrap.classList.toggle('hidden', !show);
+  if (!show) return;
+  if (t.tipCents) {
+    $('tsTipPctWrap').classList.add('hidden');
+    $('tsTipBtn').textContent = 'Remove tip';
+    $('tsTipHint').textContent = 'Tip added: ' + fmt(t.tipCents) + ' (' + t.tipPctUsed + '% of ' + fmt(t.cents - t.tipCents) + '). Total ' + fmt(t.cents) + '.';
+  } else {
+    $('tsTipPctWrap').classList.remove('hidden');
+    $('tsTipPct').value = state.tipPct;
+    $('tsTipBtn').textContent = 'Add tip';
+    $('tsTipHint').textContent = tipHintText(t);
+  }
+}
+function showTipToast(msg, undoFn) {
+  $('toastMsg').textContent = msg;
+  $('toastUndo').classList.remove('hidden');
+  $('toastUndo').onclick = function () { undoFn(); hideUndoToast(); };
+  $('toast').classList.remove('hidden');
+  if (undoTimer) clearTimeout(undoTimer);
+  undoTimer = setTimeout(hideUndoToast, 10000);
+}
+$('tsTipPct').addEventListener('input', function () {
+  var t = tsId ? findTxn(tsId) : null;
+  if (t && !t.tipCents) $('tsTipHint').textContent = tipHintText(t);
+});
+$('tsTipBtn').addEventListener('click', function () {
+  var t = tsId ? findTxn(tsId) : null;
+  if (!t) return;
+  if (t.tipCents) {
+    var oldTip = t.tipCents, oldPct = t.tipPctUsed;
+    t.cents -= oldTip; delete t.tipCents; delete t.tipPctUsed;
+    save(); renderAll(); openTxnSheet(t.id);
+    showTipToast('Tip removed — ' + t.merchant + ' back to ' + fmt(t.cents), function () {
+      t.cents += oldTip; t.tipCents = oldTip; t.tipPctUsed = oldPct; save(); renderAll(); if (tsId === t.id) openTxnSheet(t.id);
+    });
+    return;
+  }
+  var pct = parseFloat($('tsTipPct').value);
+  if (!(pct >= 0) || pct > 100) { $('tsTipHint').textContent = 'Enter a tip percentage between 0 and 100.'; return; }
+  var tip = Math.round(t.cents * pct / 100);
+  if (tip <= 0) { $('tsTipHint').textContent = 'That tip rounds to $0.00.'; return; }
+  state.tipPct = pct; // remembered as the new default
+  t.tipCents = tip; t.tipPctUsed = pct; t.cents += tip;
+  save(); renderAll(); openTxnSheet(t.id);
+  showTipToast('Tip added — ' + t.merchant + ' now ' + fmt(t.cents), function () {
+    t.cents -= tip; delete t.tipCents; delete t.tipPctUsed; save(); renderAll(); if (tsId === t.id) openTxnSheet(t.id);
+  });
 });
 /* A counteracted pair is one expense split across two rows — they share a
    category, so changing either side's category moves the other with it.
@@ -1661,7 +1723,7 @@ $('restoreFile').addEventListener('change', function () {
     try {
       var s = JSON.parse(String(reader.result || ''));
       if (!s || !Array.isArray(s.txns)) throw new Error('bad file');
-      state = { txns: s.txns, budgets: s.budgets || {}, pin: state.pin, recurring: s.recurring || [], rules: s.rules || [], customCats: s.customCats || [], catMemory: s.catMemory || {} }; save(); renderAll();
+      state = { txns: s.txns, budgets: s.budgets || {}, pin: state.pin, recurring: s.recurring || [], rules: s.rules || [], customCats: s.customCats || [], catMemory: s.catMemory || {}, tipPct: typeof s.tipPct === 'number' ? s.tipPct : 20 }; save(); renderAll();
       $('settingsResult').textContent = 'Backup restored: ' + state.txns.length + ' transactions.';
     } catch (e) { $('settingsResult').textContent = 'That file isn’t a valid backup — nothing was changed.'; }
     $('restoreFile').value = '';
